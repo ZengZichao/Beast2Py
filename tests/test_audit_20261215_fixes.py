@@ -9,9 +9,11 @@ deletion belonged to.
 
 from __future__ import annotations
 
+import math
 import os
 import subprocess
 import sys
+import warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -1098,3 +1100,134 @@ class TestValidatorFailureModes:
         success, output, status = self._status(tmp_path, "sleep 30\n", timeout=0.5)
         assert (success, status) == (False, "unavailable"), output
         assert "timed out" in output.lower()
+
+
+# ---------------------------------------------------------------------------
+# AUD-043: warnings that no test guarded.
+# ---------------------------------------------------------------------------
+
+
+class TestNonFiniteParameterWarning:
+    """A non-finite calibration parameter is warned about, never kept silently.
+
+    ``lognormal.M`` is deliberately exempt from the range checks in
+    ``_validate_distribution`` (it is a log-scale mean, so every finite real is
+    admissible), which makes the finiteness guard in
+    ``_validate_calibration_distribution_usage`` the only line of defence on
+    that path. BEAST2 itself accepts ``inf``/``nan`` and only fails -- or
+    samples an improper density -- after the run has started.
+    """
+
+    @staticmethod
+    def _path(tmp_path: Path, value: str, *, strict: bool = False) -> Path:
+        """Write a one-calibration config whose prior has a non-finite ``M``.
+
+        Args:
+            tmp_path: Temporary directory.
+            value: YAML spelling of the value (``.inf``, ``-.inf``, ``.nan``).
+            strict: Whether to enable ``diagnostics.strict_distributions``.
+
+        Returns:
+            The configuration path.
+        """
+        text = TEST_CONFIG_ONE_CAL.replace(
+            '      type: "normal"\n      parameters: {mean: 10.0, sigma: 1.0}',
+            f'      type: "lognormal"\n      parameters: {{M: {value}, S: 1.0}}',
+        )
+        assert 'type: "lognormal"' in text, "the fixture no longer matches the swap"
+        if strict:
+            text += "diagnostics:\n  strict_distributions: true\n"
+        return _write_config(tmp_path, text)
+
+    @pytest.mark.parametrize(
+        ("value", "shown", "check"),
+        [
+            (".inf", "inf", math.isinf),
+            ("-.inf", "-inf", math.isinf),
+            (".nan", "nan", math.isnan),
+        ],
+    )
+    def test_a_non_finite_parameter_warns_and_is_named(self, tmp_path, value, shown, check):
+        """The message names the calibration, the parameter and the value."""
+        path = self._path(tmp_path, value)
+        with pytest.warns(UserWarning, match="is not finite") as record:
+            config = ConfigParser().parse(path)
+        messages = [str(item.message) for item in record]
+        hit = [m for m in messages if "is not finite" in m]
+        assert len(hit) == 1, messages
+        message = hit[0]
+        assert "Calibration 'rootCal'" in message
+        assert f"lognormal.M = {shown}" in message
+        assert "sample an improper density" in message
+        # Warned, not sanitised: the value is still what the author wrote, so a
+        # reader of the warning can fix the config rather than debug a default.
+        distribution = config.calibrations[0].distribution
+        assert distribution is not None
+        assert check(distribution.parameters["M"])
+
+    def test_a_finite_parameter_stays_silent(self, tmp_path):
+        """The guard must not fire on ordinary numbers (the trigger condition)."""
+        path = self._path(tmp_path, "2.0")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            ConfigParser().parse(path)
+        assert [str(w.message) for w in caught if "is not finite" in str(w.message)] == []
+
+    def test_strict_distributions_turns_the_warning_into_an_error(self, tmp_path):
+        """``strict_distributions`` is the documented escalation of this warning."""
+        path = self._path(tmp_path, ".inf", strict=True)
+        with pytest.raises(ConfigError, match="lognormal.M = inf is not finite"):
+            ConfigParser().parse(path)
+
+
+class TestFastaHeaderTruncationWarning:
+    """A header description is dropped from the taxon name, with a warning.
+
+    BEAST2 resolves taxa by name and a name with spaces cannot be written into
+    Newick unquoted, so Biopython (and the fallback parser) keep only the first
+    word. The shortening is silent by nature, which is exactly why it has to be
+    reported: the logs and trees will use names that do not appear in the file.
+    """
+
+    HEADERED = (
+        ">taxonA mitochondrial sequence\n"
+        "ACGTACGTACGTACGTTTTGCAAGGCATCGATCGGG\n"
+        ">taxonB nuclear sequence\n"
+        "ACGTACGTACGTAAGTTTTGCAAGGCATCGATCGGA\n"
+    )
+
+    def test_described_headers_warn_and_the_names_are_the_first_word(self, tmp_path):
+        from beast2py.sequence import SequenceReader
+
+        fasta = tmp_path / "described.fasta"
+        fasta.write_text(self.HEADERED, encoding="utf-8")
+        with pytest.warns(UserWarning, match=r"FASTA header\(s\) carry a description") as record:
+            alignment = SequenceReader.read(fasta, data_type="nucleotide")
+        messages = [str(item.message) for item in record]
+        hit = [m for m in messages if "FASTA header(s) carry a description" in m]
+        assert len(hit) == 1, messages
+        message = hit[0]
+        assert message.startswith("2 FASTA header(s)")
+        assert "truncated to their first word" in message
+        assert "'taxonA' (from 'taxonA mitochondrial sequence')" in message
+        assert "Logs and trees will use the shortened names." in message
+        # The warning is about a real shortening: the taxon names are the first
+        # word, not the full header the file carries.
+        assert [seq.taxon for seq in alignment.sequences] == ["taxonA", "taxonB"]
+
+    def test_a_bare_header_does_not_warn(self, tmp_path):
+        """The trigger condition: no description, no warning."""
+        from beast2py.sequence import SequenceReader
+
+        fasta = tmp_path / "bare.fasta"
+        fasta.write_text(TEST_FASTA, encoding="utf-8")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            alignment = SequenceReader.read(fasta, data_type="nucleotide")
+        assert [str(w.message) for w in caught if "FASTA header" in str(w.message)] == []
+        assert [seq.taxon for seq in alignment.sequences] == [
+            "taxonA",
+            "taxonB",
+            "taxonC",
+            "taxonD",
+        ]
