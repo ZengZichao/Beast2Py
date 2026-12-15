@@ -185,11 +185,11 @@ DISCLOSED_DEFECTS = [
         "cases": (
             _t(
                 "tests/test_calibration.py",
-                "test_calibrated_yule_writes_forparent_only_for_a_stem_point[stem]",
+                "test_calibrated_yule_writes_parentof_only_for_a_stem_point[stem]",
             ),
             _t(
                 "tests/test_calibration.py",
-                "test_calibrated_yule_writes_forparent_only_for_a_stem_point[crown]",
+                "test_calibrated_yule_writes_parentof_only_for_a_stem_point[crown]",
             ),
             _t(
                 "tests/test_calibration.py",
@@ -326,9 +326,35 @@ DISCLOSED_DEFECTS = [
 ]
 
 
-def _collected_node_ids() -> set:
+_COLLECTED_IDS: dict = {}
+
+
+def _is_shallow_clone() -> bool:
+    """Return True when this checkout has no history behind the fetched tag.
+
+    Args:
+        None.
+
+    Returns:
+        True for a shallow repository (or when git cannot be asked at all).
+    """
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+        )
+    except OSError:  # pragma: no cover - git missing entirely
+        return True
+    if result.returncode != 0:
+        return True
+    return result.stdout.strip() == "true"
+
+
+def _collected_node_ids() -> tuple:
     """Every node id the suite collects, cached per session."""
-    if not hasattr(_collected_node_ids, "_cache"):
+    if not _COLLECTED_IDS:
         proc = subprocess.run(
             [
                 sys.executable,
@@ -353,13 +379,13 @@ def _collected_node_ids() -> set:
         }
         # A whole-file entry is a valid way to cite a regression case.
         files = {line.split("::")[0] for line in ids}
-        _collected_node_ids._cache = (ids, files)
-    return _collected_node_ids._cache
+        _COLLECTED_IDS["value"] = (ids, files)
+    return _COLLECTED_IDS["value"]
 
 
 class TestDisclosedDefectRegistry:
     @pytest.mark.parametrize(
-        "entry", DISCLOSED_DEFECTS, ids=[entry["id"] for entry in DISCLOSED_DEFECTS]
+        "entry", DISCLOSED_DEFECTS, ids=[str(entry["id"]) for entry in DISCLOSED_DEFECTS]
     )
     def test_each_disclosed_defect_has_a_live_regression_case(self, entry):
         node_ids, files = _collected_node_ids()
@@ -383,10 +409,16 @@ class TestDisclosedDefectRegistry:
                 ["git", "tag", "-l"], cwd=str(REPO), capture_output=True, text=True
             ).stdout.splitlines()
         }
-        if not tags:
+        # A shallow clone (`git clone --depth 1`, which is what most local
+        # checkouts and several CI actions produce) carries only the tag that
+        # happened to be fetched, so "no tags" was the wrong question and the
+        # test hard-failed instead of skipping. Ask whether the history needed
+        # to answer the question is present at all.
+        if _is_shallow_clone() or not tags:
             pytest.skip(
-                "git tags are not available in this checkout; the Release workflow "
-                "fetches tags and enforces the fixed_in versions"
+                "shallow clone: release tags were not fetched, so 'fixed_in' "
+                "cannot be checked here; CI fetches the full history "
+                "(fetch-depth: 0) and enforces it"
             )
         for entry in DISCLOSED_DEFECTS:
             assert entry["fixed_in"] in tags, (entry["id"], entry["fixed_in"], sorted(tags))
@@ -497,14 +529,24 @@ class TestLintStaysClean:
             proc = subprocess.run(args, cwd=str(REPO), capture_output=True, text=True)
             assert proc.returncode == 0, f"{tool} says:\n{proc.stdout}{proc.stderr}"
 
-    def test_the_ci_mypy_ratchet_stays_pinned_at_zero(self):
-        """A raised baseline is a silently re-opened backlog."""
+    def test_ci_type_checks_the_whole_tree_without_a_baseline(self):
+        """A raised baseline is a silently re-opened backlog.
+
+        The ratchet this test used to pin (``MYPY_BASELINE: 0``) was removed
+        with the backlog it measured: a gate whose allowance is zero does not
+        need arithmetic, and the arithmetic hid that ``check_untyped_defs`` was
+        off, so unannotated function bodies were never checked at all. The
+        invariant that matters now is that the CI step runs plain ``mypy`` (no
+        ``|| true``, no allowance) and that the config covers the tests too.
+        """
         workflow = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        match = re.search(r"MYPY_BASELINE:\s*(\d+)", workflow)
-        assert match, "ci.yml no longer declares a mypy baseline"
-        assert (
-            match.group(1) == "0"
-        ), f"MYPY_BASELINE is {match.group(1)} while the tree reports 0 errors"
+        assert not re.search(
+            r"^\s*MYPY_BASELINE:", workflow, re.MULTILINE
+        ), "a mypy allowance reintroduced"
+        assert re.search(r"^\s+run: mypy\s*$", workflow, re.MULTILINE), "ci.yml does not run mypy"
+        pyproject = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+        assert "check_untyped_defs = true" in pyproject
+        assert 'files = ["beast2py", "tests"]' in pyproject
 
 
 class TestToolVersionDefault:

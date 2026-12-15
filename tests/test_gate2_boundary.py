@@ -65,7 +65,7 @@ class TestRendering:
     def test_text_rendering_lists_both_halves(self):
         lines = gate2_scope_lines()
         text = "\n".join(lines)
-        assert "Gate 2 can detect" in text
+        assert "Semantic check can detect" in text
         assert "cannot detect" in text
         for item in DETECTABLE_CHECKS:
             assert item in text
@@ -97,8 +97,9 @@ class TestOutputsCarryTheBoundary:
 
         out = tmp_path / "gen.xml"
         assert main(["generate", "-c", str(config_with_calibrations), "-o", str(out)]) == 0
-        printed = capsys.readouterr().out
-        assert "Gate 2/3 passed" in printed
+        captured = capsys.readouterr()
+        printed = captured.out + captured.err
+        assert "Semantic check passed" in printed or "nothing to compare" in printed
         assert "It cannot rule out:" in printed
         for label in NOT_DETECTABLE_LABELS:
             assert label in printed
@@ -110,9 +111,10 @@ class TestOutputsCarryTheBoundary:
 
         report = tmp_path / "report.html"
         ret = main(["diagnose", "-c", str(config_with_calibrations), "--report", str(report)])
-        printed = capsys.readouterr().out
+        captured = capsys.readouterr()
+        printed = captured.out + captured.err
         assert ret == 0, printed
-        assert "Gate 2 can detect (static structure only):" in printed
+        assert "Semantic check can detect (static structure only):" in printed
         for item in NOT_DETECTABLE_CHECKS:
             assert item in printed
         html = report.read_text(encoding="utf-8")

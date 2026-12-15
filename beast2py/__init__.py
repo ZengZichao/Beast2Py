@@ -28,7 +28,10 @@ __license__ = "MIT AND LGPL-2.1-only"
 
 # Convenience imports for common API usage
 from .api import (
+    Beast2GateError,
     Beast2Py,
+    Beast2UnavailableError,
+    Beast2ValidationError,
     generate_xml,
     quick_generate,
     diagnose,
@@ -70,6 +73,10 @@ from .models import (
 __all__ = [
     # API class
     "Beast2Py",
+    # API exceptions
+    "Beast2GateError",
+    "Beast2UnavailableError",
+    "Beast2ValidationError",
     # Module-level API functions
     "generate_xml",
     "quick_generate",

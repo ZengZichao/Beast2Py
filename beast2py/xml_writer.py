@@ -21,6 +21,46 @@ from .model import ModelBuilder
 from .partition import PartitionManager
 from .utils import build_namespace, ref, sanitize_id, serialize_xml
 
+ADD_ON_PREFIXES = {
+    "bdsky.": "bdsky",
+    "nestedsampling.": "nested-sampling",
+}
+
+
+def _packages_from_root(root: ET.Element) -> List[str]:
+    """Return the add-on packages the ``spec`` attributes of *root* require."""
+    packages = set()
+    for elem in root.iter():
+        spec = elem.get("spec", "")
+        for prefix, package in ADD_ON_PREFIXES.items():
+            if spec.startswith(prefix):
+                packages.add(package)
+    return sorted(packages)
+
+
+def required_packages(xml_str: str) -> List[str]:
+    """Return BEAST2 add-on packages a generated XML needs at run time.
+
+    The CLI used to scan the whole document for the substrings ``bdsky.`` and
+    ``nestedsampling.``, so an alignment or partition *id* such as
+    ``bdsky.p1`` produced a warning about a package that is never loaded. Only
+    ``spec`` attributes name classes, so only they can imply a package.
+
+    Args:
+        xml_str: The generated XML.
+
+    Returns:
+        Sorted package names (empty when the XML is core-only).
+
+    Raises:
+        ValueError: If ``xml_str`` is not well-formed XML.
+    """
+    try:
+        root = ET.fromstring(xml_str)
+    except ET.ParseError as exc:
+        raise ValueError(f"cannot inspect a malformed XML document: {exc}") from exc
+    return _packages_from_root(root)
+
 
 class XMLWriter:
     """Generate complete BEAST2 XML using xml.etree.ElementTree."""
@@ -65,14 +105,7 @@ class XMLWriter:
         root = getattr(self, "_root", None)
         if root is None:
             return []
-        packages = set()
-        for elem in root.iter():
-            spec = elem.get("spec", "")
-            if spec.startswith("bdsky."):
-                packages.add("bdsky")
-            elif spec.startswith("nestedsampling."):
-                packages.add("nested-sampling")
-        return sorted(packages)
+        return _packages_from_root(root)
 
     def generate_xml(self) -> str:
         """Generate the complete BEAST2 XML string.
@@ -128,6 +161,22 @@ class XMLWriter:
             from .reproducibility import FingerprintGenerator
 
             root.insert(0, ET.Comment(FingerprintGenerator.generate_comment(self.config)))
+
+        # 5b. Disclose the priors the generator added.  A default prior centred
+        # on the user's initial value is a scientific assumption that used to
+        # appear only in the XML body, where nothing distinguished it from a
+        # prior the author wrote; listing the ids makes the XML a complete
+        # record of what is being sampled.
+        if self._default_prior_ids:
+            root.insert(
+                0,
+                ET.Comment(
+                    " Default priors supplied by Beast2Py (weakly informative; "
+                    "see the Prior distributions named <id>.prior): "
+                    + ", ".join(sorted(self._default_prior_ids))
+                    + " "
+                ),
+            )
 
         # Add XML declaration (normalized UTF-8 form, see utils.serialize_xml)
         xml_str = serialize_xml(root, indent=True)

@@ -24,9 +24,11 @@
 #   3. tools/lib/BEAST.base.jar or lib/BEAST.base.jar next to this script
 #
 # Exit codes: 0 = all files valid, 1 = at least one file invalid,
-#             2 = setup error (jar or Java not found / too old, or the bundled
-#                 validator helper is not installed). Exit 2 is never a verdict
-#                 about the XML, and callers must not report it as one.
+#             2 = setup error (jar or Java not found / too old, the bundled
+#                 validator helper is not installed, a JRE without
+#                 jdk.compiler was the only runtime left, or the JVM crashed
+#                 before producing a verdict). Exit 2 is never a verdict about
+#                 the XML, and callers must not report it as one.
 
 set -u
 
@@ -183,26 +185,71 @@ for xml_file in "$@"; do
 done
 
 # --- Run the headless validator ----------------------------------------------
-# The validator itself has to be present before java is reached. Without it the
+# The validator itself has to be resolvable before java is reached. Without it the
 # class path above resolves to nothing runnable, and java answers with a
 # localized "could not find or load main class" on stderr and exit 1 -- which is
 # indistinguishable, to a caller gating on exit codes, from "BEAST2 rejected this
 # model". A missing *tool* is a setup error (2), never a verdict (1), so a CI job
 # that only ever sees exit 1 as "invalid XML" cannot go green on an unrun check.
+#
+# The class is shipped twice: as tools/classes/Beast2Validator.class and as an
+# entry inside tools/launcher.jar. The jar copy is what makes the check work on
+# a JRE-only host when the class directory was not installed; the directory copy
+# is what makes it work when the jar predates the entry. Only when neither
+# resolves -- or when the .java source fallback is needed -- does the launcher
+# need anything more than what the parser itself needs.
 if [ ! -f "$SCRIPT_DIR/tools/classes/Beast2Validator.class" ] &&
+    [ ! -f "$SCRIPT_DIR/tools/launcher.jar" ] &&
     [ ! -f "$SCRIPT_DIR/tools/Beast2Validator.java" ]; then
     echo "ERROR: the BEAST2 parse gate could not be run:" >&2
-    echo "  the bundled validator (beast2py/tools/classes/Beast2Validator.class or" >&2
-    echo "  beast2py/tools/Beast2Validator.java) was not found next to this launcher," >&2
-    echo "  at $SCRIPT_DIR/tools. The BEAST2 package-management helper classes are" >&2
-    echo "  missing from this installation, so no BEAST2 class path can be assembled." >&2
+    echo "  the bundled validator (beast2py/tools/classes/Beast2Validator.class," >&2
+    echo "  beast2py/tools/launcher.jar or beast2py/tools/Beast2Validator.java) was" >&2
+    echo "  not found next to this launcher, at $SCRIPT_DIR/tools." >&2
     echo "  Reinstall Beast2Py from a complete source tree, or pass the path of a" >&2
     echo "  beast2_validate.sh that ships the validator (--beast2-path)." >&2
     exit 2
 fi
-if [ -f "$SCRIPT_DIR/tools/classes/Beast2Validator.class" ]; then
-    exec "$JAVA" -cp "$CLASSPATH" Beast2Validator "$@"
-else
-    # Fall back to JDK single-file source mode (compiles in memory)
-    exec "$JAVA" -cp "$CLASSPATH" "$SCRIPT_DIR/tools/Beast2Validator.java" "$@"
+
+# JVM-level failure signatures that mean "the check never ran", as opposed to
+# "BEAST2 looked at the model and refused it". These are matched only against
+# the validator JVM's own output. A missing add-on class is deliberately NOT in
+# this list: BEAST2 refusing a model because an add-on is absent stays a
+# verdict (1), which is what the gate has always reported.
+SETUP_CRASH_RE='Could not find or load main class Beast2Validator|Module jdk\.compiler not in boot Layer|UnsupportedClassVersionError|A JNI error has occurred|InternalError: (java|beast)'
+
+STDOUT_LOG="$(mktemp)"
+STDERR_LOG="$(mktemp)"
+trap 'rm -f "$STDOUT_LOG" "$STDERR_LOG"' EXIT
+
+"$JAVA" -cp "$CLASSPATH" Beast2Validator "$@" >"$STDOUT_LOG" 2>"$STDERR_LOG"
+RC=$?
+cat "$STDOUT_LOG"
+cat "$STDERR_LOG" >&2
+COMBINED="$(cat "$STDOUT_LOG" "$STDERR_LOG")"
+
+if [ "$RC" -ne 0 ] && printf '%s' "$COMBINED" | grep -qE 'Could not find or load main class Beast2Validator'; then
+    # Neither the class directory nor the jar carried the class. Retry in JDK
+    # single-file source mode, which compiles in memory -- but only when the
+    # running JVM actually contains jdk.compiler. A JRE 17 satisfies every BEAST2
+    # requirement except this one, and without the guard the fallback died with
+    # "Module jdk.compiler not in boot Layer" and exit 1, i.e. it reported a
+    # missing compiler as an invalid analysis.
+    if [ -f "$SCRIPT_DIR/tools/Beast2Validator.java" ] &&
+        "$JAVA" --list-modules 2>/dev/null | grep -q '^jdk\.compiler'; then
+        exec "$JAVA" -cp "$CLASSPATH" "$SCRIPT_DIR/tools/Beast2Validator.java" "$@"
+    fi
+    echo "ERROR: the BEAST2 parse gate could not be run:" >&2
+    echo "  Beast2Validator was not found on the class path, and the source" >&2
+    echo "  fallback needs jdk.compiler, which this Java runtime ($JAVA_MAJOR) does" >&2
+    echo "  not provide (a JRE, not a JDK). Exit 2 means the check did not run, not" >&2
+    echo "  that the XML is invalid. Install a JDK 17+ or reinstall Beast2Py." >&2
+    exit 2
 fi
+
+if [ "$RC" -ne 0 ] && printf '%s' "$COMBINED" | grep -qiE "$SETUP_CRASH_RE"; then
+    echo "ERROR: the BEAST2 parse gate crashed before producing a verdict (exit $RC)." >&2
+    echo "  The message above is a setup failure, not a judgement about the XML." >&2
+    exit 2
+fi
+
+exit "$RC"

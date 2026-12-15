@@ -18,6 +18,17 @@ NON_SCIENCE_METADATA = frozenset(
 )
 
 
+def _running_version() -> str:
+    """Return the package version, imported lazily to avoid a circular import.
+
+    Returns:
+        ``beast2py.__version__``.
+    """
+    from . import __version__
+
+    return __version__
+
+
 class DataType(Enum):
     """Sequence data type."""
 
@@ -315,13 +326,16 @@ class Partition:
 
 
 # Divisor behind the single documented default for ``MCMCConfig.store_every``.
-# BEAST2 counts ``storeEvery`` in *logged* samples (MCMC.java tests
-# ``(sampleNr + 1) % storeEvery == 0``), and the shipped loggers thin the trace
-# by 1000, so dividing the chain length by this keeps an interrupted run
-# resumable at roughly ten evenly spaced ``.xml.state`` checkpoints whatever the
-# chain length, instead of a fixed 10000 that checkpoints a short chain once, at
-# the very end. See :func:`default_store_every`.
-STORE_EVERY_CHAIN_DIVISOR = 10_000
+# BEAST2 counts ``storeEvery`` in *generations*: ``MCMC.java`` iterates
+# ``for (long sampleNr = -burnIn; sampleNr <= chainLength; sampleNr++)`` and
+# checkpoints when ``(sampleNr + 1) % storeEvery == 0``, so a chain of 10^7 with
+# ``storeEvery="1000"`` writes 10^4 full state checkpoints -- and ``storeEvery``
+# has nothing to do with the loggers' ``logEvery`` (the earlier comment here
+# claimed the loggers thinned the trace "by 1000", which is the misreading that
+# produced the wrong default).  Dividing the chain length by 10 gives about ten
+# evenly spaced ``.xml.state`` checkpoints whatever the chain length.
+# See :func:`default_store_every`.
+STORE_EVERY_CHAIN_DIVISOR = 10
 
 
 # Thread count baked into the generated pipelines when neither the config nor
@@ -379,9 +393,10 @@ def default_store_every(chain_length: int) -> int:
         chain_length: Number of MCMC generations.
 
     Returns:
-        ``max(1, chain_length // STORE_EVERY_CHAIN_DIVISOR)``. The floor of 1
-        is what stops a chain shorter than the divisor from producing
-        ``storeEvery="0"``, which BEAST2 rejects and the validator flags.
+        ``max(1, chain_length // STORE_EVERY_CHAIN_DIVISOR)``, i.e. roughly ten
+        evenly spaced checkpoints per chain. The floor of 1 is what stops a
+        chain shorter than the divisor from producing ``storeEvery="0"``,
+        which BEAST2 rejects and the validator flags.
     """
     return max(1, int(chain_length) // STORE_EVERY_CHAIN_DIVISOR)
 
@@ -393,12 +408,14 @@ class MCMCConfig:
     Attributes:
         chain_length: Number of MCMC generations.
         pre_burnin: Pre-burnin length.
-        store_every: State storage interval **in logged samples** (MCMC.java
-            tests ``(sampleNr + 1) % storeEvery == 0``), not in generations; 0
-            or -1 disables checkpointing. ``None`` -- the default -- means "use
-            the one documented rule", :func:`default_store_every`, which
-            resolves to ``max(1, chain_length // 10000)`` in
-            ``__post_init__`` so that every construction path agrees.
+        store_every: State storage interval **in generations** (MCMC.java
+            checkpoints when ``(sampleNr + 1) % storeEvery == 0``, where
+            ``sampleNr`` counts generations, not logged samples; the loggers'
+            ``logEvery`` is unrelated); 0 or -1 disables checkpointing. ``None``
+            -- the default -- means "use the one documented rule",
+            :func:`default_store_every`, which resolves to
+            ``max(1, chain_length // 10)`` in ``__post_init__`` so that every
+            construction path agrees.
         sample_from_prior: Whether to sample from prior only.
         mcmc_type: Standard or nested sampling.
         particle_count: NS particle count.
@@ -533,6 +550,100 @@ class BEASTConfig:
     initialization: InitializationConfig = field(default_factory=InitializationConfig)
     operator_weights: Dict[str, float] = field(default_factory=dict)
     diagnostics: Dict[str, Any] = field(default_factory=dict)
+
+    def to_canonical_dict(self) -> Dict[str, Any]:
+        """Return :meth:`to_dict` with spelling-only differences normalised away.
+
+        ``to_dict`` anchors the *literal input*: ``hky`` and ``HKY``,
+        ``kappa: 2`` and ``kappa: 2.0``, and ``embed_fingerprint: true|false``
+        all produced different fingerprints even though the first two pairs
+        generate byte-identical XML and the third only adds or omits a comment.
+        A fingerprint that changes when nothing about the analysis does cannot
+        be used to detect a change in the analysis.
+
+        The normalisation is a fixed point of the values the shipped examples
+        already use, so it does not re-label existing analyses by itself:
+
+        * model / distribution names are lower-cased (the parser already treats
+          them case-insensitively);
+        * numeric parameter values are compared as floats (``2`` == ``2.0``);
+        * a calibration's taxon list is sorted (it is a set of taxa);
+        * display-only switches are pinned to their default, and
+          ``metadata.tool_version`` is pinned to the running package version so
+          a YAML cannot choose the identifier suffix or perturb the digest.
+
+        Returns:
+            A JSON-compatible dict suitable for hashing.
+        """
+        data = self.to_dict()
+
+        def _numeric(value: Any) -> Any:
+            if isinstance(value, bool):
+                return value
+            if isinstance(value, int):
+                return float(value)
+            return value
+
+        def _canonical_param(param: Any) -> Any:
+            if isinstance(param, dict):
+                return {
+                    key: (_numeric(val) if key in ("value", "lower", "upper") else val)
+                    for key, val in param.items()
+                }
+            return _numeric(param)
+
+        def _canonical_parameters(params: Any) -> Any:
+            if isinstance(params, dict):
+                return {key: _numeric(val) for key, val in params.items()}
+            return params
+
+        metadata = data.get("metadata") or {}
+        metadata["tool_version"] = _running_version()
+        # `embed_fingerprint` only decides whether a comment is written; it
+        # cannot change the model, so it must not change the identity.
+        if "embed_fingerprint" in metadata:
+            metadata["embed_fingerprint"] = True
+
+        for part in data.get("partitions") or []:
+            site_model = part.get("site_model") or {}
+            substitution = site_model.get("substitution_model")
+            if isinstance(substitution, dict):
+                substitution = {
+                    key: _canonical_param(val) if isinstance(val, dict) else val
+                    for key, val in substitution.items()
+                }
+                if isinstance(substitution.get("type"), str):
+                    substitution["type"] = substitution["type"].lower()
+                site_model["substitution_model"] = substitution
+            for key in ("gamma_shape", "proportion_invariant"):
+                site_model[key] = _canonical_param(site_model.get(key))
+            clock = part.get("clock_model") or {}
+            for key in ("clock_rate", "ucld_mean", "ucld_stdev"):
+                clock[key] = _canonical_param(clock.get(key))
+
+        for cal in data.get("calibrations") or []:
+            taxa = cal.get("taxa")
+            if isinstance(taxa, list):
+                cal["taxa"] = sorted(taxa)
+            dist = cal.get("distribution")
+            if isinstance(dist, dict):
+                if isinstance(dist.get("type"), str):
+                    dist["type"] = dist["type"].lower()
+                dist["parameters"] = _canonical_parameters(dist.get("parameters"))
+            for hyper in (cal.get("hyperpriors") or {}).values():
+                if isinstance(hyper, dict):
+                    if isinstance(hyper.get("type"), str):
+                        hyper["type"] = hyper["type"].lower()
+                    hyper["parameters"] = _canonical_parameters(hyper.get("parameters"))
+
+        for prior in data.get("parameter_priors") or []:
+            dist = (prior or {}).get("distribution")
+            if isinstance(dist, dict):
+                if isinstance(dist.get("type"), str):
+                    dist["type"] = dist["type"].lower()
+                dist["parameters"] = _canonical_parameters(dist.get("parameters"))
+
+        return data
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize the *scientific* content of the config for fingerprinting.

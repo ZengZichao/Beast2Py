@@ -197,12 +197,22 @@ class TestNameSpellingsAreCaseInsensitive:
 
     @pytest.mark.parametrize("spelling,canonical,params", TABLE_S1)
     def test_calibration_distribution_accepts_the_printed_name(self, spelling, canonical, params):
-        """Every Table S1 name resolves, including the three with underscores."""
+        """Every Table S1 name resolves, including the three with underscores.
+
+        Two of the eleven are accepted but warn -- ``Beta`` without an offset
+        has a one-Ma support, and ``OneOnX`` is improper -- so the warning is
+        asserted here instead of being allowed to escape into the suite's
+        output unread (which is what "there are six warnings" was).
+        """
 
         def mutate(cfg):
             cfg["calibrations"][0]["distribution"] = {"type": spelling, "parameters": params}
 
-        config = self._parse(mutate)
+        if spelling in {"Beta", "OneOnX", "Poisson"}:
+            with pytest.warns(UserWarning, match="rootCalibration"):
+                config = self._parse(mutate)
+        else:
+            config = self._parse(mutate)
         assert config.calibrations[0].distribution.type == canonical
 
     @pytest.mark.parametrize("spelling", ["Strict", "STRICT", "ucln", "UCLN", "RLC", "UCE"])

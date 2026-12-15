@@ -421,6 +421,7 @@ class XMLValidator:
     def beast2_validation_status(
         xml_file: str,
         beast2_path: str = "beast",
+        timeout: float = 120,
     ) -> Tuple[bool, str, str]:
         """Validate with BEAST2 and distinguish "failed" from "not installed".
 
@@ -432,12 +433,16 @@ class XMLValidator:
         Args:
             xml_file: Path to the XML file.
             beast2_path: BEAST2 executable, or a beast2_validate.sh script.
+            timeout: Seconds to wait for the validator (see
+                :meth:`validate_with_beast2`).
 
         Returns:
             Tuple of (success, output, status) where status is one of
             ``"passed"``, ``"failed"`` or ``"unavailable"``.
         """
-        success, output = XMLValidator.validate_with_beast2(xml_file, beast2_path=beast2_path)
+        success, output = XMLValidator.validate_with_beast2(
+            xml_file, beast2_path=beast2_path, timeout=timeout
+        )
         if success:
             return True, output, "passed"
         # An explicit INVALID verdict is a model failure and outranks any
@@ -490,8 +495,12 @@ class XMLValidator:
         # A launcher found at the repository root is a thin wrapper that execs
         # the package's own copy, so the helper it needs lives one level down.
         tools_dirs = [script.parent / "tools", script.parent / "beast2py" / "tools"]
+        # The class is carried twice: as a loose .class file and as an entry in
+        # launcher.jar. Either is enough for the JVM to resolve it, so an
+        # installation that kept only the jar is not reported as incomplete.
         if any(
             (tools / "classes" / "Beast2Validator.class").is_file()
+            or (tools / "launcher.jar").is_file()
             or (tools / "Beast2Validator.java").is_file()
             for tools in tools_dirs
         ):
@@ -499,7 +508,8 @@ class XMLValidator:
         return (
             "SETUP-ERROR: the BEAST2 parse gate could not be run, because the "
             "validator launcher this package ships is incomplete: neither "
-            "Beast2Validator.class nor Beast2Validator.java was found next to it at "
+            "Beast2Validator.class, the launcher.jar that carries it, nor "
+            "Beast2Validator.java was found next to it at "
             f"{tools_dirs[0]}. "
             "Without it no BEAST2 class path can be assembled, so nothing has been "
             "checked by BEAST2 -- this is not a pass and not a rejection. Reinstall "
@@ -543,6 +553,7 @@ class XMLValidator:
     def validate_with_beast2(
         xml_file: str,
         beast2_path: str = "beast",
+        timeout: float = 120,
     ) -> Tuple[bool, str]:
         """Validate XML using BEAST2's XMLParser (headless, no JavaFX).
 
@@ -564,6 +575,10 @@ class XMLValidator:
         Args:
             xml_file: Path to the XML file.
             beast2_path: Path to the BEAST2 executable or a validation script.
+            timeout: Seconds before a hung validator is abandoned. Parameterised
+                so the timeout branch is reachable from a test; the default is
+                the value the CLI has always used, and a script that hangs is
+                reported as "available but not answering", never as valid.
 
         Returns:
             Tuple of (success, output_message).
@@ -597,7 +612,7 @@ class XMLValidator:
                     ["bash", str(script), xml_file],
                     capture_output=True,
                     text=True,
-                    timeout=120,
+                    timeout=timeout,
                 )
                 output = result.stdout + result.stderr
                 if result.returncode == 2:
@@ -641,7 +656,7 @@ class XMLValidator:
                 ["beast", "-validate", xml_file],
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=min(timeout, 60),
                 env=env,
             )
             success = result.returncode == 0

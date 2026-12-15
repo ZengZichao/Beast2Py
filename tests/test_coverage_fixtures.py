@@ -43,7 +43,14 @@ def _generate(name):
 
 @pytest.mark.parametrize("name,spec", sorted(DISTRIBUTIONS.items()))
 def test_distribution_fixture_emits_expected_class(name, spec):
-    _, xml = _generate(f"config_dist_{name}")
+    if name in {"beta", "poisson", "one_on_x"}:
+        # These fixtures are legal but warn on purpose (a [0, 1] Ma Beta window,
+        # a discrete age, an improper prior). Assert the warning instead of
+        # letting it escape into the suite's summary unread.
+        with pytest.warns(UserWarning):
+            _, xml = _generate(f"config_dist_{name}")
+    else:
+        _, xml = _generate(f"config_dist_{name}")
     root = ET.fromstring(xml)
     specs = [e.get("spec") for e in root.iter() if e.tag == "distr"]
     assert spec in specs
@@ -84,7 +91,7 @@ def test_uncertain_tip_dates_each_gain_a_windowed_walker():
     assert len(walkers) == 3
     covered = set()
     for walker in walkers:
-        taxonset_id = walker.get("taxonset").lstrip("@")
+        taxonset_id = (walker.get("taxonset") or "").lstrip("@")
         taxonset = next(
             e for e in root.iter() if e.tag == "taxonset" and e.get("id") == taxonset_id
         )

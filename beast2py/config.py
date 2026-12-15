@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import yaml
 
@@ -50,8 +51,15 @@ from .registry import ModelRegistry
 from .utils import as_number, as_strict_bool
 
 
-class ConfigError(Exception):
-    """Configuration parsing or validation error."""
+class ConfigError(ValueError):
+    """Configuration parsing or validation error.
+
+    Subclasses :class:`ValueError` so that the ``except ValueError`` handlers
+    the APIs and the CLI already use keep catching it, while callers can still
+    distinguish "the configuration is wrong" from a programming defect.  The
+    other user-facing error types in this package (``AlignmentError``,
+    ``TraceFormatError``) already follow the same pattern.
+    """
 
     pass
 
@@ -263,10 +271,14 @@ class ConfigParser:
         "one_on_x": set(),
     }
     # Keys accepted on top of the registry's parameter names: real BEAST2
-    # boolean attributes and the min/max spelling of a Uniform's bounds.
+    # boolean attributes and the Gamma parameterisation attribute.  The
+    # ``min``/``max`` spelling of a Uniform's bounds is *not* listed: it is
+    # normalised to ``lower``/``upper`` (with a DeprecationWarning) before this
+    # whitelist is applied, so "whitelisted" and "understood" mean the same
+    # thing here.
     DISTRIBUTION_EXTRA_KEYS = {
         "lognormal": {"mean_in_real_space"},
-        "uniform": {"min", "max"},
+        "uniform": set(),
         # Gamma selects its parameterisation with a mode *attribute*
         # (Gamma.java:22-31); build_distribution serialises it explicitly.
         "gamma": {"mode"},
@@ -375,9 +387,21 @@ class ConfigParser:
             return
         unknown = [k for k in raw if k not in known]
         if unknown:
+            # "unknown key typo_key" leaves the author to diff the key list by
+            # eye. Suggest the nearest legal spellings (difflib, cutoff 0.6,
+            # at most two) after the full list, which is kept because users and
+            # tests read it to check what the section accepts.
+            import difflib
+
+            suggestions = []
+            for key in sorted(map(str, unknown)):
+                matches = difflib.get_close_matches(key, sorted(known), n=2, cutoff=0.6)
+                if matches:
+                    suggestions.append(f"'{key}' -> {', '.join(repr(m) for m in matches)}")
+            hint = f" Did you mean: {'; '.join(suggestions)}?" if suggestions else ""
             raise ConfigError(
                 f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}. "
-                f"Allowed keys for this section: {', '.join(sorted(known))}. "
+                f"Allowed keys for this section: {', '.join(sorted(known))}.{hint} "
                 f"Beast2Py refuses unknown keys rather than silently applying a "
                 f"default, because a typo in a model or MCMC setting changes the "
                 f"analysis without changing the XML's validity."
@@ -435,7 +459,7 @@ class ConfigParser:
             raise ConfigError(f"'{where}.{key}' must be a finite number, got {raw[key]!r}")
         return value
 
-    def parse(self, config_path: str) -> BEASTConfig:
+    def parse(self, config_path: Union[str, os.PathLike]) -> BEASTConfig:
         """Parse a YAML configuration file and return a BEASTConfig object.
 
         Args:
@@ -688,6 +712,7 @@ class ConfigParser:
             )
 
         self._validate_partition_site_coverage(partitions, alignments)
+        self._validate_shared_taxon_space(partitions)
 
         # Validate linked_to references
         for p in partitions:
@@ -965,7 +990,12 @@ class ConfigParser:
         # --- Output ---
         output_raw = raw.get("output", {}) or {}
         self._check_keys(output_raw, "output", "output")
-        metadata["output_file"] = output_raw.get("file", "output.xml")
+        # `None` when the configuration does not name an output file. This used
+        # to default to "output.xml", which made `output.file` look declared
+        # even when it was not, so a CLI that falls back to it would silently
+        # write output.xml. The CLI now requires `-o` or an explicit
+        # `output.file`, and names both in the error.
+        metadata["output_file"] = output_raw.get("file")
         metadata["embed_fingerprint"] = self._as_bool(
             output_raw, "embed_fingerprint", True, "output"
         )
@@ -992,6 +1022,7 @@ class ConfigParser:
         self._validate_calibration_provenance(config)
         self._validate_calibration_node_semantics(config)
         self._validate_calibration_distribution_usage(config)
+        self._validate_calibrated_yule_capabilities(config)
         return config
 
     # -- section helpers ----------------------------------------------------
@@ -1530,6 +1561,138 @@ class ConfigParser:
                     f"the root and has no parent (stem) node. Remove "
                     f"use_originate, or restrict the taxon set to a non-root clade."
                 )
+
+    def _validate_calibrated_yule_capabilities(self, config: BEASTConfig) -> None:
+        """Reject settings CalibratedYuleModel cannot express.
+
+        ``CalibratedYuleModel`` puts the calibration density inside the tree
+        prior, and that model supports a strictly smaller feature set than an
+        ``MRCAPrior``.  Every combination below used to be accepted, written to
+        XML, and then either failed inside BEAST2 or -- worse -- ran while
+        silently ignoring part of the configuration:
+
+        * zero calibration points -- ``CalibratedYuleInitialTree.calibrations``
+          is ``Validate.REQUIRED``, so the XML fails at initialisation;
+        * ``tipsonly: true`` -- ``CalibrationPoint`` has no ``tipsonly`` input,
+          so the sampling-time prior was dropped and the density attached to a
+          tip of height 0;
+        * ``monophyletic: false`` -- the model returns ``-inf`` for any
+          non-monophyletic draw, i.e. the flag silently hardened into a hard
+          constraint, the opposite of what BEAST2 does with an ``MRCAPrior``;
+        * more than one calibration when any of them is a stem calibration --
+          ``CalibratedYuleModel`` raises "calibration on parent for more than
+          one clade";
+        * ``tip_dates`` -- ``CalibratedYuleInitialTree`` overwrites the tip
+          heights with a contemporaneous starting tree, so the dates are
+          ignored without any BEAST2 warning.
+
+        Args:
+            config: The assembled configuration.
+
+        Raises:
+            ConfigError: For any of the combinations above.
+        """
+        if config.calibration_method != CalibrationMethod.CALIBRATED_YULE:
+            return
+
+        where = "calibration_method: calibrated_yule"
+        if not config.calibrations:
+            raise ConfigError(
+                f"{where} requires at least one calibration point: "
+                f"CalibratedYuleModel carries the calibration densities itself, and "
+                f"BEAST2 refuses to initialise the starting tree when the list is "
+                f"empty ('At least one input of name calibrations must be "
+                f"specified'). Add a calibration, or use tree_prior.type: yule / "
+                f"birth_death with calibration_method: mrca_prior."
+            )
+
+        for cal in config.calibrations:
+            if cal.tipsonly:
+                raise ConfigError(
+                    f"{where} does not support tipsonly: true (calibration "
+                    f"'{cal.name}'). CalibrationPoint has no tipsonly input, so the "
+                    f"sampling-time prior used to be dropped and the density was "
+                    f"attached to a tip of height 0, which makes the starting "
+                    f"likelihood -inf. Use calibration_method: mrca_prior with "
+                    f"tipsonly: true, or use tip_dates for sampling times."
+                )
+            if not cal.monophyletic:
+                raise ConfigError(
+                    f"{where} does not support monophyletic: false (calibration "
+                    f"'{cal.name}'): CalibratedYuleModel returns -inf for any "
+                    f"non-monophyletic draw, so the flag would be silently hardened "
+                    f"into a hard constraint -- the opposite of what BEAST2 does with "
+                    f"an MRCAPrior, which ignores such a calibration. Set "
+                    f"monophyletic: true, or use calibration_method: mrca_prior to "
+                    f"keep the soft behaviour."
+                )
+
+        stem = [cal.name for cal in config.calibrations if cal.use_originate]
+        if len(config.calibrations) > 1 and stem:
+            raise ConfigError(
+                f"{where} supports a stem calibration (use_originate: true) only "
+                f"when it is the single calibration point, but calibrations "
+                f"{', '.join(stem)} request a stem and {len(config.calibrations)} "
+                f"calibration points are declared: CalibratedYuleModel raises "
+                f"'Sorry, not implemented: calibration on parent for more than one "
+                f"clade'. Use crown calibrations (remove use_originate), keep a "
+                f"single stem calibration, or switch to calibration_method: "
+                f"mrca_prior."
+            )
+
+        tip_dates = getattr(config, "tip_dates", None)
+        if tip_dates is not None and getattr(tip_dates, "enabled", False):
+            raise ConfigError(
+                f"{where} cannot be combined with tip_dates: BEAST2's "
+                f"CalibratedYuleInitialTree replaces the tip heights with a "
+                f"contemporaneous starting tree, so the sampling dates are "
+                f"silently ignored (BEAST2 does not warn about it). Use "
+                f"tree_prior.type: birth_death with calibration_method: "
+                f"mrca_prior for tip-dated analyses."
+            )
+
+    def _validate_shared_taxon_space(self, partitions: List[Partition]) -> None:
+        """Require every partition to share one taxon set.
+
+        Beast2Py emits a single linked tree whose TaxonSet is taken from the
+        first partition (``PartitionManager.get_first_alignment_id``).
+        Alignments with different taxon sets therefore used to be accepted at
+        parse time and only fail inside BEAST2 ("Could not find sequence ... in
+        the alignment"), long after the configuration was called valid.  The
+        check is a set comparison on the taxon *names*, because that is exactly
+        what BEAST2 resolves.
+
+        Args:
+            partitions: The parsed partitions, in declaration order.
+
+        Raises:
+            ConfigError: When two partitions disagree on the taxon set.
+        """
+        if len(partitions) < 2:
+            return
+        reference = partitions[0]
+        reference_taxa = set(reference.alignment.taxa_names)
+        for part in partitions[1:]:
+            taxa = set(part.alignment.taxa_names)
+            if taxa == reference_taxa:
+                continue
+            missing = sorted(reference_taxa - taxa)
+            extra = sorted(taxa - reference_taxa)
+            detail = []
+            if missing:
+                detail.append(f"missing {', '.join(missing)}")
+            if extra:
+                detail.append(f"unexpected {', '.join(extra)}")
+            raise ConfigError(
+                f"Partition '{part.id}' (alignment '{part.alignment.id}') and "
+                f"partition '{reference.id}' (alignment '{reference.alignment.id}') "
+                f"do not share a taxon set: the second has "
+                f"{'; '.join(detail) or 'different taxa'}. Beast2Py assembles every "
+                f"partition on one shared tree, whose TaxonSet comes from the first "
+                f"partition, so BEAST2 would reject this analysis later with 'Could "
+                f"not find sequence ... in the alignment'. Give every alignment the "
+                f"same taxon names, or run one analysis per taxon set."
+            )
 
     def _validate_calibration_distribution_usage(self, config: BEASTConfig) -> None:
         """Check whether a distribution is appropriate for a node age.
@@ -2092,6 +2255,31 @@ class ConfigParser:
         """
         params = dist.parameters
 
+        # ---- legacy aliases ------------------------------------------------
+        # ``min``/``max`` were whitelisted for ``uniform`` but the required-key
+        # check rejected them first, so the documented spelling could never be
+        # used and the fallback below was dead code.  They are accepted and
+        # normalised here instead, with a deprecation warning, so a config that
+        # used them keeps working and states which spelling to migrate to.
+        if dist.type == "uniform":
+            for alias, canonical_key in (("min", "lower"), ("max", "upper")):
+                if alias not in params:
+                    continue
+                value = params.pop(alias)
+                if canonical_key in params:
+                    raise ConfigError(
+                        f"{where}: uniform declares both '{canonical_key}' and its "
+                        f"deprecated alias '{alias}'; keep only '{canonical_key}'."
+                    )
+                params[canonical_key] = value
+                warnings.warn(
+                    f"{where}: uniform parameter '{alias}' is deprecated; use "
+                    f"'{canonical_key}' instead. The alias is accepted for "
+                    f"compatibility and will be removed in a future release.",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
+
         # ---- parameter key closure  ---------------------------
         # Unknown and missing keys used to pass straight through: `Sdeg: 0.4`
         # emitted a LogNormal carrying only M, BEAST2 then sampled its own
@@ -2247,11 +2435,11 @@ class ConfigParser:
         else:
             # Single documented default, shared with `quick`, the Python API
             # and the MCMCConfig dataclass via models.default_store_every().
-            # MCMC.java counts this in *logged samples*, not generations
-            # (`(sampleNr + 1) % storeEvery == 0`), so a single fixed number
-            # would checkpoint a 10^5-state chain almost never and a 10^7-state
-            # chain only at the very end; scaling with the chain length keeps
-            # any run resumable at evenly spaced checkpoints.
+            # MCMC.java counts storeEvery in *generations* (it checkpoints when
+            # `(sampleNr + 1) % storeEvery == 0` while `sampleNr` walks the
+            # generations) and the loggers' logEvery plays no part, so scaling
+            # with the chain length gives about ten evenly spaced checkpoints
+            # whatever the chain length.
             store_every = default_store_every(chain_length)
         particle_count = self._int_or_default(mcmc_raw, "particle_count", "mcmc", 1)
         sub_chain_length = self._int_or_default(mcmc_raw, "sub_chain_length", "mcmc", 10000)
@@ -2267,15 +2455,15 @@ class ConfigParser:
         if store_every == 0:
             raise ConfigError(
                 "mcmc.store_every = 0 is not a valid interval. Use a positive number of "
-                "samples to checkpoint every N logged samples, or -1 to disable "
+                "generations to checkpoint every N generations, or -1 to disable "
                 "checkpointing; 0 is neither, and would be written into the XML as "
                 'storeEvery="0".'
             )
         if store_every < -1:
             raise ConfigError(
                 f"mcmc.store_every = {store_every} is not a valid interval; use a positive "
-                f"number of samples, or -1 to disable checkpointing. Omit the key to get the "
-                f"documented default for this chain length, max(1, chain_length // "
+                f"number of generations, or -1 to disable checkpointing. Omit the key to get "
+                f"the documented default for this chain length, max(1, chain_length // "
                 f"{STORE_EVERY_CHAIN_DIVISOR}) = {default_store_every(chain_length)}."
             )
         if store_every == -1:

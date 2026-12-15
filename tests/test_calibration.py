@@ -116,16 +116,20 @@ def test_build_calibrated_yule_point():
     [(False, None), (True, "true")],
     ids=["crown", "stem"],
 )
-def test_calibrated_yule_writes_forparent_only_for_a_stem_point(use_originate, expected):
+def test_calibrated_yule_writes_parentof_only_for_a_stem_point(use_originate, expected):
     """A stem calibration reaches BEAST2, and only a stem one does.
 
-    ``forParent`` is how ``CalibrationPoint`` selects the parent of the MRCA, so
+    ``parentOf`` is how ``CalibrationPoint`` selects the parent of the MRCA, so
     the flag has to land in the XML when the YAML asked for it: without this
     assertion a `use_originate` change would move only the fingerprint, which is
-    exactly the gap the review flagged.
+    exactly the gap the review flagged.  The attribute used to be written as
+    ``forParent``, which BEAST2 rejects with "This BEASTInterface ... has no
+    input with name forParent" (Error 124) even though every Beast2Py gate
+    passed.
     """
     elem = CalibrationBuilder.build_calibrated_yule_point(_yule_point(use_originate=use_originate))
-    assert elem.get("forParent") == expected
+    assert elem.get("parentOf") == expected
+    assert elem.get("forParent") is None
 
 
 def test_calibrated_yule_refuses_a_stem_reading_of_the_root():
@@ -148,7 +152,8 @@ def test_toggling_use_originate_changes_the_emitted_xml():
         encoding="unicode",
     )
     assert crown != stem
-    assert 'forParent="true"' in stem
+    assert 'parentOf="true"' in stem
+    assert "forParent" not in stem
 
 
 def test_build_mrca_logger():
@@ -169,12 +174,12 @@ def test_build_tip_dates_traitset():
     assert elem.tag == "trait"
     assert elem.get("traitname") == "date-forward"
     assert elem.get("units") == "year"
-    assert "human = 0" in elem.get("value")
-    assert "chimp = 5" in elem.get("value")
+    assert "human = 0" in (elem.get("value") or "")
+    assert "chimp = 5" in (elem.get("value") or "")
 
 
 def test_calibrated_yule_stem_point_reaches_the_generated_xml():
-    """End to end: a stem calibration in the tree prior is a ``forParent`` in XML.
+    """End to end: a stem calibration in the tree prior is ``parentOf`` in XML.
 
     The unit test above only builds one element.  This one goes through the real
     writer on the committed ``calibrated_yule`` example, because the review's
@@ -198,13 +203,17 @@ def test_calibrated_yule_stem_point_reaches_the_generated_xml():
     target.use_originate = True
     stem_xml = XMLWriter(config).generate_xml()
 
-    assert 'forParent="true"' in stem_xml
-    assert 'forParent="true"' not in crown_xml
+    assert 'parentOf="true"' in stem_xml
+    assert 'parentOf="true"' not in crown_xml
+    assert "forParent" not in stem_xml, (
+        "forParent is not a CalibrationPoint input; BEAST2 rejects it with Error 124 "
+        "while every Beast2Py gate passes"
+    )
     points = [
         elem
         for elem in ET.fromstring(stem_xml).iter("calibrations")
         if elem.get("spec") == "CalibrationPoint"
     ]
-    flagged = [elem for elem in points if elem.get("forParent") == "true"]
+    flagged = [elem for elem in points if elem.get("parentOf") == "true"]
     assert len(flagged) == 1
-    assert flagged[0].get("id").startswith(target.name)
+    assert (flagged[0].get("id") or "").startswith(target.name)
