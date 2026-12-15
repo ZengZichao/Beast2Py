@@ -20,8 +20,8 @@ from beast2py.diagnostics import (
     NOT_DETECTABLE_CHECKS,
     NOT_DETECTABLE_LABELS,
     PRIOR_LAYERS,
-    gate2_scope_html,
-    gate2_scope_lines,
+    semantic_check_scope_html,
+    semantic_check_scope_lines,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +63,7 @@ class TestBoundaryLists:
 
 class TestRendering:
     def test_text_rendering_lists_both_halves(self):
-        lines = gate2_scope_lines()
+        lines = semantic_check_scope_lines()
         text = "\n".join(lines)
         assert "Semantic check can detect" in text
         assert "cannot detect" in text
@@ -73,11 +73,25 @@ class TestRendering:
             assert item in text
 
     def test_html_rendering_escapes_and_includes_the_layers(self):
-        html = gate2_scope_html()
+        html = semantic_check_scope_html()
         for name, gloss in PRIOR_LAYERS:
             assert name in html
         assert "<li>" in html
         assert "<script" not in html
+
+    def test_the_old_function_names_still_work_but_warn(self):
+        """The pre-rename spellings stay importable aliases (deprecated)."""
+        with pytest.warns(
+            DeprecationWarning, match=r"gate2_scope_lines\(\) is deprecated"
+        ) as lines:
+            old_lines = diagnostics.gate2_scope_lines()
+        assert old_lines == semantic_check_scope_lines()
+        assert "semantic_check_scope_lines() instead" in str(lines[0].message)
+
+        with pytest.warns(DeprecationWarning, match=r"gate2_scope_html\(\) is deprecated") as html:
+            old_html = diagnostics.gate2_scope_html()
+        assert old_html == semantic_check_scope_html()
+        assert "semantic_check_scope_html() instead" in str(html[0].message)
 
 
 class TestOutputsCarryTheBoundary:
@@ -125,7 +139,7 @@ class TestOutputsCarryTheBoundary:
     def test_the_boundary_lists_survive_html_escaping(self):
         # The items contain "95%" and "MCMC"; escaping must not mangle them into
         # something a reader cannot search for in the report.
-        html = gate2_scope_html()
+        html = semantic_check_scope_html()
         assert "MCMC non-convergence" in html
 
 

@@ -652,7 +652,7 @@ def _run_diagnostics(
         True when at least one ``severity="error"`` conflict was reported, so
         the caller can decide whether that should be its exit code.
     """
-    from .diagnostics import DiagnosticEngine, ReportGenerator, gate2_scope_lines
+    from .diagnostics import DiagnosticEngine, ReportGenerator, semantic_check_scope_lines
 
     _info("Running diagnostic engine...")
     report = DiagnosticEngine.run(
@@ -711,7 +711,7 @@ def _run_diagnostics(
 
     # The report is where a reader decides what the green marks mean, so the
     # gate's boundary is stated in full here, not only in the manual.
-    for line in gate2_scope_lines():
+    for line in semantic_check_scope_lines():
         print(line)
 
     # Print sensitivity info

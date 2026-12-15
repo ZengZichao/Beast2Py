@@ -34,6 +34,7 @@ Alternatively, use the module-level convenience functions::
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
@@ -74,7 +75,7 @@ checker rejected `parse_config(Path(...))` on working code.
 """
 """Type for configuration input: file path, dict, or BEASTConfig object."""
 
-__all__ = [
+__all__ = [  # noqa: F822  (the deprecated alias is served by __getattr__)
     "Beast2Py",
     "ConfigInput",
     "ConfigError",
@@ -98,19 +99,24 @@ Everything here is a stable import target: ``Beast2Py`` plus the eleven
 module-level functions that mirror the CLI subcommands one for one, the
 ``ConfigInput`` alias the arguments are typed against, and the exception types
 a caller needs in order to catch a bad configuration (``ConfigError``) or a
-Gate 3 outcome that is not a pass (``Beast2GateError`` and its two
-subclasses). ``from beast2py.api import *`` and the documentation both follow
-this list, so a name missing here is a name that is not public.
+BEAST2 live validation that did not pass (``Beast2ValidationError`` and its
+``Beast2UnavailableError`` subclass). ``from beast2py.api import *`` and the
+documentation both follow this list, so a name missing here is a name that is
+not public.
 """
 
 
-class Beast2GateError(RuntimeError):
-    """Gate 3 (BEAST2 parse + model initialisation) did not pass.
+class Beast2ValidationError(RuntimeError):
+    """BEAST2's live validation (parse + model initialisation) did not pass.
 
     The CLI distinguishes three outcomes -- passed, rejected, and *not
     available* -- with exit codes 0, 1 and 2. The API used to raise a bare
     ``RuntimeError`` for both non-pass outcomes, so a caller could only tell
     them apart by parsing the message text.
+
+    The class was named ``Beast2GateError``; that spelling is kept as a
+    deprecated alias, so ``except Beast2GateError`` and
+    ``except Beast2ValidationError`` keep catching the same exceptions.
 
     Attributes:
         status: ``"failed"`` when BEAST2 rejected the model, ``"unavailable"``
@@ -120,7 +126,7 @@ class Beast2GateError(RuntimeError):
     status: str = "failed"
 
     def __init__(self, message: str, status: Optional[str] = None):
-        """Store the message and the gate status.
+        """Store the message and the validation status.
 
         Args:
             message: Human-readable explanation.
@@ -131,8 +137,8 @@ class Beast2GateError(RuntimeError):
             self.status = status
 
 
-class Beast2UnavailableError(Beast2GateError):
-    """Gate 3 was requested but BEAST2 could not be found.
+class Beast2UnavailableError(Beast2ValidationError):
+    """Validation was requested but BEAST2 could not be found.
 
     Raised instead of silently writing an unvalidated file: a missing checker
     is not a verdict about the model. Pass ``allow_unvalidated=True`` to accept
@@ -142,10 +148,36 @@ class Beast2UnavailableError(Beast2GateError):
     status = "unavailable"
 
 
-class Beast2ValidationError(Beast2GateError):
-    """BEAST2 parsed the model and rejected it."""
+_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
+"""Old public spellings, mapped to the name that replaces them.
 
-    status = "failed"
+Resolved through the module-level ``__getattr__`` below rather than bound as a
+plain alias, so importing or referencing the old name emits a
+``DeprecationWarning`` while still returning the very same object.
+"""
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve a deprecated public spelling (PEP 562).
+
+    Args:
+        name: Attribute looked up on this module.
+
+    Returns:
+        The object the deprecated name refers to.
+
+    Raises:
+        AttributeError: For any other missing attribute.
+    """
+    target = _DEPRECATED_NAMES.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    warnings.warn(
+        f"{__name__}.{name} is deprecated; use {target} instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return globals()[target]
 
 
 # ============================================================================

@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import html
 import os
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
@@ -120,13 +121,14 @@ PRIOR_LAYERS: Tuple[Tuple[str, str], ...] = (
 )
 
 
-def gate2_scope_lines() -> List[str]:
+def semantic_check_scope_lines() -> List[str]:
     """Render the semantic-check boundary as plain text.
 
     The CLI, the ``diagnose`` output and the manuals all print this, so the
     wording of what a green check does not mean cannot drift apart between
-    them. The printed name is "semantic check" rather than "Gate 2": the
-    number alone told a reader nothing about what had been decided.
+    them. The identifier follows the printed name ("semantic check") rather
+    than the internal stage number, so a reader of the code sees the same words
+    as a reader of the output.
     """
     lines = ["Semantic check can detect (static structure only):"]
     lines += [f"  - {item}" for item in DETECTABLE_CHECKS]
@@ -135,7 +137,7 @@ def gate2_scope_lines() -> List[str]:
     return lines
 
 
-def gate2_scope_html() -> str:
+def semantic_check_scope_html() -> str:
     """The same boundary, for the HTML report."""
     detectable = "".join(f"<li>{html.escape(item)}</li>" for item in DETECTABLE_CHECKS)
     undetectable = "".join(f"<li>{html.escape(item)}</li>" for item in NOT_DETECTABLE_CHECKS)
@@ -155,6 +157,34 @@ def gate2_scope_html() -> str:
         "<p>Pairs that could not be compared are counted separately as "
         "<code>unchecked</code> and are never reported as passes.</p>"
     )
+
+
+def gate2_scope_lines() -> List[str]:
+    """Deprecated alias for :func:`semantic_check_scope_lines`.
+
+    Returns:
+        The same lines the new name returns.
+    """
+    warnings.warn(
+        "gate2_scope_lines() is deprecated; use semantic_check_scope_lines() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return semantic_check_scope_lines()
+
+
+def gate2_scope_html() -> str:
+    """Deprecated alias for :func:`semantic_check_scope_html`.
+
+    Returns:
+        The same HTML fragment the new name returns.
+    """
+    warnings.warn(
+        "gate2_scope_html() is deprecated; use semantic_check_scope_html() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return semantic_check_scope_html()
 
 
 # ============================================================================
@@ -1520,7 +1550,7 @@ class ReportGenerator:
                 "rules need at least 2. No structural conflict was checked, so this "
                 "section is not a pass; it reports that the gate had no work.</p>"
             )
-        capability_block = gate2_scope_html()
+        capability_block = semantic_check_scope_html()
 
         html_content = f"""<!DOCTYPE html>
 <html lang="en">

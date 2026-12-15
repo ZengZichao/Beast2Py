@@ -183,8 +183,31 @@ class TestSmallContracts:
         assert set(alignment.taxa_names) == {s.taxon for s in alignment.sequences}
 
     def test_public_names_are_exported(self):
-        for name in api_module.__all__:
-            assert hasattr(api_module, name), name
+        # ``__all__`` keeps the deprecated ``Beast2GateError`` spelling; resolving
+        # it necessarily warns, which is the point of the alias and not a failure
+        # of this completeness check.
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            for name in api_module.__all__:
+                assert hasattr(api_module, name), name
+
+    def test_the_old_exception_name_is_a_deprecated_alias(self):
+        """``Beast2GateError`` still resolves to the very same class."""
+        import beast2py
+
+        with pytest.warns(DeprecationWarning, match="Beast2GateError is deprecated"):
+            from_api = api_module.Beast2GateError
+        assert from_api is Beast2ValidationError
+        with pytest.warns(DeprecationWarning, match="Beast2GateError is deprecated"):
+            from_root = beast2py.Beast2GateError
+        assert from_root is Beast2ValidationError
+
+        # The replacement keeps the status contract the CLI switches on.
+        assert Beast2ValidationError("x").status == "failed"
+        assert Beast2UnavailableError("x").status == "unavailable"
+        assert issubclass(Beast2UnavailableError, Beast2ValidationError)
 
 
 class TestGateExceptions:
