@@ -56,10 +56,10 @@ calibrations:
 使用 `diagnose` 命令检测：
 
 - **时间不一致**：嵌套配对中父节点先验**整体**比子节点先验更年轻。只有当父支系的 95% 区间上界比子支系的 95% 区间下界更年轻时才判为错误；区间重叠时不报告，包括父节点均值比子节点更年轻的场合——长尾且软边界的父先验均值更年轻仍可能完全兼容。根校准（`taxa: null`）充当其余每个支系的父节点参与比较
-- **先验相似度（描述性，默认关闭）**：两个独立支系完全可以有相似的年龄先验。若显式开启 `diagnostics.prior_similarity` 并给出 `similarity_threshold`，工具会返回严重度 `info` 的 `prior_similarity` 条目；它不给出合并建议，也不阻断闸门 2。`OneOnX` 没有定义的均值与区间，涉及它的配对报告为 `unchecked`。
+- **先验相似度（描述性，默认关闭）**：两个独立支系完全可以有相似的年龄先验。若显式开启 `diagnostics.prior_similarity` 并给出 `similarity_threshold`，工具会返回严重度 `info` 的 `prior_similarity` 条目；它不给出合并建议，也不阻断语义检查。`OneOnX` 没有定义的均值与区间，涉及它的配对报告为 `unchecked`。
 - **单系性冲突**（`topology`）：有交集但不嵌套的分类单元集合。只有当两侧校准都声明单系性（`monophyletic: true`，默认值）时才判为错误；若一侧设为 `monophyletic: false`，就不存在可违反的单系性约束，该配对转而报告为 `unchecked`。
 
-同一套冲突检测会作为 `generate` 与 `quick` 的闸门 2 自动运行：出现 `error` 级别的冲突时，闸门不写出任何文件，命令以非零码退出。
+同一套冲突检测会作为 `generate` 与 `quick` 的语义检查自动运行：出现 `error` 级别的冲突时，命令不写出任何文件，并以非零码退出。
 
 ### 5. 运行敏感性分析
 
@@ -83,7 +83,7 @@ beast2py diagnose --config config.yaml --report report.html --sensitivity
 
 **问题**：两个校准为嵌套支系指定了不兼容的时间范围。
 
-**解决方案**：运行 `diagnose` 检测时间冲突，然后调整校准，让父支系的范围比子支系更老。注意：闸门 2 报出 `error` 级别的冲突时，`generate` 不会写出任何文件，因此退出码为 0 的流水线已经通过了这一检查。
+**解决方案**：运行 `diagnose` 检测时间冲突，然后调整校准，让父支系的范围比子支系更老。注意：语义检查报出 `error` 级别的冲突时，`generate` 不会写出任何文件，因此退出码为 0 的流水线已经通过了这一检查。
 
 ### 3. 过窄先验
 

@@ -26,6 +26,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
@@ -54,7 +55,10 @@ dev = [
     "mypy==2.4.1",
     "types-PyYAML==6.0.12.20261030",
 ]
-xml = ["lxml>=4.9"]
+# The `xml = ["lxml>=4.9"]` extra was removed: the package never imported lxml,
+# so installing the extra changed nothing but the wheel's METADATA (and left the
+# README promising an acceleration that did not exist). defusedxml, which
+# `validator.py` actually uses, is a hard dependency above.
 
 [project.scripts]
 beast2py = "beast2py.main:main"
@@ -103,23 +107,43 @@ target-version = ["py310"]
 # with no command-line flags, so both tools pick up their own file.
 
 [tool.mypy]
-# `mypy` is currently an ADVISORY check, not a gate: the tree has pre-existing
-# type errors and turning them into a hard failure is a separate piece of work.
-# CI runs it through a ratchet (see `.github/workflows/ci.yml`) that fails only
-# when the error count exceeds `MYPY_BASELINE`, so new type errors are caught
-# while the existing backlog is not allowed to grow.
-#
-# When the count drops, lower MYPY_BASELINE in ci.yml to the new number.
+# `mypy` is a gate, not advice: `black --check` and `flake8` already run on the
+# whole tree, and a type check that is allowed to be red is a type check nobody
+# reads. The tree is clean under `check_untyped_defs` (the default only checks
+# annotated functions, which left most of this package's bodies unchecked), and
+# the tests are checked too -- they are the specification for the writer and the
+# parser, so an unchecked test can encode a wrong call signature for years.
 #
 # `python_version` is deliberately NOT pinned. numpy's bundled stubs now use
 # 3.12+ `type` statement syntax, so forcing a 3.10 target makes mypy abort while
 # parsing numpy's own .pyi instead of checking this package.
-files = ["beast2py"]
+files = ["beast2py", "tests"]
+check_untyped_defs = true
 # numpy / scipy / matplotlib / biopython ship no usable stubs, so every import
 # from them would otherwise be an `import-untyped` error.
 ignore_missing_imports = true
 warn_unused_configs = true
 show_error_codes = true
+
+[tool.coverage.run]
+# Branch coverage is on because this package is mostly decision logic: the
+# findings the audit turned up (a `forParent` that BEAST2 never reads, a
+# `min/max` alias behind a required-key check, a `try` that only caught
+# ValueError) were all reachability problems that statement coverage counts as
+# covered. The threshold itself lives on the CI command line, not in
+# `addopts`, so a local run stays fast and does not fail on a partial test
+# selection.
+source = ["beast2py"]
+branch = true
+
+[tool.coverage.report]
+# Lines that cannot execute are excluded rather than dragging the baseline down.
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -152,14 +152,14 @@ parameter_priors:
       type: "uniform"
       parameters: {lower: 0.0, upper: 1.0}
 
-# --- 诊断设置（beast2py diagnose / generate 的第 2 道闸门） ---
+# --- 诊断设置（beast2py diagnose / generate 的语义检查） ---
 # 结构性冲突（同一节点、嵌套时间顺序、相交非嵌套拓扑）始终检查并可能阻断；
 # prior_similarity 是**非诊断性**描述，默认关闭。若要查看两个先验的密度相似度，
 # 必须显式给出阈值，例如：
 #   prior_similarity: true
 #   similarity_measure: "relative"   # relative | absolute | both
 #   similarity_threshold: 0.05       # 纯占位写法示例；该数值未经灵敏度/特异度标定，采用前须自行论证
-# 该输出不会建议合并校准，也不参与 Gate 2 阻断。strict_distributions: true 会把
+# 该输出不会建议合并校准，也不参与语义检查的阻断判定。strict_distributions: true 会把
 # Beta(无 offset)/Poisson/OneOnX 等不适用于连续节点年龄的分布升级为错误。
 diagnostics:
   prior_similarity: false

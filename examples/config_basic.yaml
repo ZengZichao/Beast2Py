@@ -26,9 +26,12 @@ metadata:
   tool_version: "0.2.1"
 
 # --- 序列数据 ---
-# primates.fasta: 12 taxa x 898 bp mitochondrial alignment (BEAST2's
-# Primates.nex converted to FASTA).  Equal sequence lengths, unique taxon
-# names and a legal alphabet are checked at parse time.
+# primates.fasta: 12 taxa x 898 bp.  The taxon names and the sequence length
+# are taken from BEAST2's Primates.nex, but the sequences themselves are
+# randomly generated: this is a synthetic alignment, not the published
+# primate data, and nothing here should be interpreted biologically.  Equal
+# sequence lengths, unique taxon names and a legal alphabet are checked at
+# parse time.
 alignments:
   - id: "alignment"
     file: "primates.fasta"
@@ -103,10 +106,11 @@ parameter_priors:
 
 # --- MCMC ---
 # store_every is set explicitly below. If the key is omitted it defaults to
-# max(1, chain_length // 10000) -- 1000 for the 10^7-state chain used here -- on
-# every entry point (generate, quick, the Python API), so a 10^7-state chain can
-# be resumed with `beast -resume` at evenly spaced checkpoints; -1 disables
-# checkpointing (the validator warns).
+# max(1, chain_length // 10) -- 1,000,000 for the 10^7-generation chain used
+# here -- on every entry point (generate, quick, the Python API), so a run gets
+# about ten .xml.state checkpoints that `beast -resume` can restart from. The
+# interval counts generations, not logged samples: the loggers' log_every is a
+# separate setting. -1 disables checkpointing (the validator warns).
 mcmc:
   type: "standard"
   chain_length: 10000000

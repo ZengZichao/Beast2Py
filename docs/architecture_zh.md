@@ -96,21 +96,21 @@ Beast2Py 采用分层架构设计，注重可扩展性和可维护性。系统�
 
 2. **YAML 配置**：声明式 YAML 配置文件，便于可重复性和版本控制
 
-3. **失败即关闭的校验**：解析器把每个配置段都对照键白名单校验，拒绝含混的布尔值、越界的先验以及生成器无法兑现的输入，而不是静默地填入默认值。这些解析期的检查就是闸门 0；判定已组装 XML 的三道生成闸门在*它之后*、在*写出任何文件之前*运行，任一失败都以非零码退出。`--force` 只放开其中唯一安全的一项：替换一个已存在的输出文件
+3. **失败即关闭的校验**：解析器把每个配置段都对照键白名单校验，拒绝含混的布尔值、越界的先验以及生成器无法兑现的输入，而不是静默地填入默认值。这些解析期的检查就是配置检查；判定已组装 XML 的三道检查在*它之后*、在*写出任何文件之前*运行，任一失败都以非零码退出。`--force` 只放开其中唯一安全的一项：替换一个已存在的输出文件
 
 4. **被估计参数与被固定参数**：生成器把标注 `estimate: false` 的参数写成引用它的元素的内联 `<parameter estimate="false">` 子元素，因此该参数既不进入 `<state>`，也不获得算子，也不产生轨迹列（`model.py::_state_node`）。写入器随后双向守护这一不变式：被估计的状态节点缺少算子、算子挂在被固定的参数上，这两种情况都会报错
 
-5. **检查点间隔随链长伸缩**：`mcmc.store_every` 缺省为 `max(1, chain_length // 10000)`，该公式出自 `models.py::default_store_every`（除数常量 `STORE_EVERY_CHAIN_DIVISOR = 10000`），`config.py` 只是调用它，因此任何运行都能得到大约十个检查点，而不是只有最末一个。生成器刻意**不**把随机数 `seed` 写进 XML：BEAST2 的 `MCMC` 没有 `seed` 输入，种子只能通过命令行参数 `beast -seed N` 传入
+5. **检查点间隔随链长伸缩**：`mcmc.store_every` 缺省为 `max(1, chain_length // 10)`，该公式出自 `models.py::default_store_every`（除数常量 `STORE_EVERY_CHAIN_DIVISOR = 10`），`config.py` 只是调用它，因此任何运行都能得到大约十个检查点，而不是只有最末一个。生成器刻意**不**把随机数 `seed` 写进 XML：BEAST2 的 `MCMC` 没有 `seed` 输入，种子只能通过命令行参数 `beast -seed N` 传入
 
 6. **分区 ID 命名空间**：随分区而不同的参数 ID 带分区 ID 前缀（如 `gene1.hky.kappa`），而与分区无关的状态节点保持裸 id（`tree`、`birthRate`）——这正是多分区模型仍可寻址的前提
 
 7. **单一链接拓扑**：所有分区都装配在同一棵共享树上。解析阶段直接拒绝 `tree: separate` 与逐分区的 tree id：若静默退化为链接基因树，本意为 *BEAST 风格的分析就变成了完全链接的分析
 
-8. **描述性相似度而非冗余**：独立支系的相似边缘先验不是冲突。先验相似度报告默认关闭；显式给出阈值时只返回严重度 `info` 的条目，不给出合并建议，也不影响闸门 2。会阻断的规则都出自 `diagnostics.DETECTABLE_CHECKS` 列出的四组静态结构性规则：同一节点上的重复或不兼容校准、嵌套配对中父先验整体更年轻、任何有根树都无法满足的单系性声明，以及 `root` + `originate`、`tipsonly` + `originate` 这类语义非法组合与越界/非有限的分布参数——解析器直接拒绝这两种 `originate` 组合，而越界/非有限的分布参数默认只是警告，只有在设 `diagnostics.strict_distributions: true` 升级时才成为解析期错误。在同一节点这一组里，只有真正的矛盾才是闸门 2 的 `error`——95% 区间互不相交时运行被拦下；而重复配对、或同一节点上 95% 区间相互重叠的两份不同先验只是 `warning`，闸门照常通过。没有定义统计量的分布（OneOnX）会产生 `unchecked` 配对。代码里**不存在任何相似度阈值默认值**：`diagnostics.py` 刻意不持有此类常量，因为没有参考集校准过它；请求该报告却不给阈值是错误，而不是静默回退
+8. **描述性相似度而非冗余**：独立支系的相似边缘先验不是冲突。先验相似度报告默认关闭；显式给出阈值时只返回严重度 `info` 的条目，不给出合并建议，也不影响语义检查。会阻断的规则都出自 `diagnostics.DETECTABLE_CHECKS` 列出的四组静态结构性规则：同一节点上的重复或不兼容校准、嵌套配对中父先验整体更年轻、任何有根树都无法满足的单系性声明，以及 `root` + `originate`、`tipsonly` + `originate` 这类语义非法组合与越界/非有限的分布参数——解析器直接拒绝这两种 `originate` 组合，而越界/非有限的分布参数默认只是警告，只有在设 `diagnostics.strict_distributions: true` 升级时才成为解析期错误。在同一节点这一组里，只有真正的矛盾才是语义检查的 `error`——95% 区间互不相交时运行被拦下；而重复配对、或同一节点上 95% 区间相互重叠的两份不同先验只是 `warning`，检查照常通过。没有定义统计量的分布（OneOnX）会产生 `unchecked` 配对。代码里**不存在任何相似度阈值默认值**：`diagnostics.py` 刻意不持有此类常量，因为没有参考集校准过它；请求该报告却不给阈值是错误，而不是静默回退
 
-9. **闸门 2 自陈能力边界**：`diagnostics.DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`NOT_DETECTABLE_LABELS` 与 `PRIOR_LAYERS` 是“静态闸门判定什么、看不见什么”的唯一来源（看不见的是有效边缘先验扭曲、后验主导、MCMC 不收敛、数据不足）。`gate2_scope_lines()` 为 `diagnose` 渲染前两者，`gate2_scope_html()` 在 HTML 报告中把前两者与 `PRIOR_LAYERS` 一起渲染，而 `NOT_DETECTABLE_LABELS` 被直接拼进 `generate` 打印的闸门 2 提示，因此写着“passed”的输出不可能暗示超出代码实际能交付的范围
+9. **语义检查自陈能力边界**：`diagnostics.DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`NOT_DETECTABLE_LABELS` 与 `PRIOR_LAYERS` 是“静态检查判定什么、看不见什么”的唯一来源（看不见的是有效边缘先验扭曲、后验主导、MCMC 不收敛、数据不足）。`gate2_scope_lines()` 为 `diagnose` 渲染前两者，`gate2_scope_html()` 在 HTML 报告中把前两者与 `PRIOR_LAYERS` 一起渲染，而 `NOT_DETECTABLE_LABELS` 被直接拼进 `generate` 打印的语义检查提示，因此写着“passed”的输出不可能暗示超出代码实际能交付的范围
 
-10. **自包含的 BEAST2 闸门**：无头验证器位于包内（`beast2py/beast2_validate.sh`、`beast2py/tools/`），因此即便是最简的 `pip install .` 也自带可用的闸门 3。脚本按一批候选路径搜索 JDK 17 或更新版本（`BEAST2_JAVA_CANDIDATES`、`JAVA_HOME`、`/usr/libexec/java_home`、Homebrew 与系统 JVM 目录，最后才是 `PATH` 上的 `java`），并支持 `BEAST2_JAR`、`BEAST2_SKIP_JAVA_HOME_TOOL`、`BEAST2_SKIP_JDK_PROBES` 与 `BEAST2_VALIDATE_TRACE`
+10. **自包含的 BEAST2 实机验证**：无头验证器位于包内（`beast2py/beast2_validate.sh`、`beast2py/tools/`），因此即便是最简的 `pip install .` 也自带可用的实机验证。脚本按一批候选路径搜索 JDK 17 或更新版本（`BEAST2_JAVA_CANDIDATES`、`JAVA_HOME`、`/usr/libexec/java_home`、Homebrew 与系统 JVM 目录，最后才是 `PATH` 上的 `java`），并支持 `BEAST2_JAR`、`BEAST2_SKIP_JAVA_HOME_TOOL`、`BEAST2_SKIP_JDK_PROBES` 与 `BEAST2_VALIDATE_TRACE`
 
 11. **不含日期的指纹**：分析标识符为 `B2P-{hash12}-{version}`（`reproducibility.py::generate_fingerprint`，取自配置摘要），XML 注释再追加比对序列的摘要，写成 `... | Data: {hash16}`（`generate_comment`）。同一配置与同一数据在任何机器、任何日期都得到同一标识符；墙钟生成时间只存在于 JSON 侧车文件
 

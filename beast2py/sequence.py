@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Union
 
 from .models import Alignment, DataType, Sequence
 
@@ -139,7 +139,7 @@ class SequenceReader:
 
     @staticmethod
     def read(
-        file_path: str,
+        file_path: Union[str, Path],
         format: str = "auto",
         data_type: str = "nucleotide",
         filter: Optional[str] = None,
@@ -209,7 +209,7 @@ class SequenceReader:
         )
 
     @staticmethod
-    def _read_fasta(file_path: str) -> List[Sequence]:
+    def _read_fasta(file_path: Union[str, Path]) -> List[Sequence]:
         """Parse a FASTA file.
 
         Uses biopython's SeqIO for robust parsing.
@@ -228,19 +228,28 @@ class SequenceReader:
 
         sequences: List[Sequence] = []
         headers = []
-        for record in SeqIO.parse(file_path, "fasta"):
-            sequences.append(
-                Sequence(
-                    taxon=str(record.id),
-                    sequence=str(record.seq).upper(),
+        # Open the handle here rather than letting SeqIO.parse(path) open it:
+        # passing a path leaves the file object to the garbage collector, which
+        # emits a ResourceWarning on every alignment read and leaks a descriptor
+        # in a long-lived process (a web worker reading configs, say).
+        with open(file_path, "r", encoding="utf-8") as handle:
+            for record in SeqIO.parse(handle, "fasta"):
+                sequences.append(
+                    Sequence(
+                        taxon=str(record.id),
+                        sequence=str(record.seq).upper(),
+                    )
                 )
-            )
-            headers.append(str(getattr(record, "description", "") or "").strip() or str(record.id))
+                headers.append(
+                    str(getattr(record, "description", "") or "").strip() or str(record.id)
+                )
         SequenceReader._check_fasta_headers(sequences, headers, file_path)
         return sequences
 
     @staticmethod
-    def _check_fasta_headers(sequences: List[Sequence], headers: List[str], file_path: str) -> None:
+    def _check_fasta_headers(
+        sequences: List[Sequence], headers: List[str], file_path: Union[str, Path]
+    ) -> None:
         """Report FASTA headers that a taxon name was truncated from.
 
         The FASTA id is the first whitespace-delimited token of the header and
@@ -291,7 +300,7 @@ class SequenceReader:
             )
 
     @staticmethod
-    def _read_fasta_simple(file_path: str) -> List[Sequence]:
+    def _read_fasta_simple(file_path: Union[str, Path]) -> List[Sequence]:
         """Simple FASTA parser without biopython dependency.
 
         Args:
@@ -346,7 +355,7 @@ class SequenceReader:
         return sequences
 
     @staticmethod
-    def _read_nexus(file_path: str) -> List[Sequence]:
+    def _read_nexus(file_path: Union[str, Path]) -> List[Sequence]:
         """Parse a NEXUS file.
 
         Uses biopython's AlignIO or Nexus module for robust parsing.
@@ -379,7 +388,11 @@ class SequenceReader:
 
                 nex = Nexus.Nexus()
                 nex.read(file_path)
-                for taxon_name, seq_data in nex.matrix.items():
+                # ``Nexus.matrix`` is None until a DATA/CHARACTERS block has
+                # been read, and mypy is right that iterating it blindly would
+                # crash on a NEXUS file that carries only a TAXA block.
+                matrix = nex.matrix or {}
+                for taxon_name, seq_data in matrix.items():
                     sequences.append(
                         Sequence(
                             taxon=taxon_name,
@@ -392,7 +405,7 @@ class SequenceReader:
         return sequences
 
     @staticmethod
-    def _read_nexus_simple(file_path: str) -> List[Sequence]:
+    def _read_nexus_simple(file_path: Union[str, Path]) -> List[Sequence]:
         """Simple NEXUS parser without biopython dependency.
 
         Handles basic non-interleaved NEXUS data blocks.

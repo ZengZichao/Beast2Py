@@ -13,7 +13,7 @@ cd Beast2Py
 pip install -e .
 ```
 
-未安装时，在仓库根目录下，下文每条命令都可以改用 `python3 -m beast2py.main <subcommand>` 运行，入口完全相同。
+未安装时，在仓库根目录下，下文每条命令都可以改用 `python -m beast2py <subcommand>` 运行
 
 ## 2. 基本用法：单分区分析
 
@@ -81,7 +81,7 @@ output:
 
 这里有两个默认值值得注意。
 
-- 本例没有写 `mcmc.store_every`。它由链长按 `max(1, chain_length // 10000)` 推出（链长 1,000 万时为 `1000`）。`store_every` 计数的是被写入日志的样本数，而不是代数；默认的 trace 日志器每 1000 个样本写一次（`log_every: 1000`），因此按这个默认间隔，一次运行大约产出十个 `.xml.state` 检查点，而不是只有最末一个；把 `log_every` 改成 1 就会得到约一万个。
+- 本例没有写 `mcmc.store_every`。它由链长按 `max(1, chain_length // 10)` 推出（链长 1,000 万时为 `1,000,000`）。它计数的是*代数*，不是被写入日志的样本数；日志器的 `log_every` 是另一项设置。因此一条运行大约产出十个 `.xml.state` 检查点，而不是只有最末一个。
 - 写成 `estimate: false` 的参数由生成器内联到引用它的元素里，因此不进入 `<state>`，不获得算子，也不出现在轨迹中。
 
 ### 步骤 3：生成 XML
@@ -90,7 +90,7 @@ output:
 beast2py generate --config config.yaml --output output.xml
 ```
 
-`generate` 在写出文件之前依次运行四道编号检查：闸门 0（解析期校验——校准溯源规则与比对字符校验，在读 YAML 与 FASTA 时抛出），随后是三道生成闸门：Beast2Py 的结构与语义检查、校准冲突检测，以及（加上 `--beast2-validate` 时）BEAST2 解析器对每个对象调用的 `initAndValidate()`。所有运行过的检查都通过后才写文件，任一失败都以非零码退出。不给 `--force` 时，`generate` 不会覆盖已存在的 `output.xml`。加上 `--diagnose`、`--fingerprint`、`--methods` 可以在同一次调用中产出报告与可重复性制品。
+`generate` 在写出文件之前依次运行四项检查：配置检查（解析期校验——校准溯源规则与比对字符校验，在读 YAML 与 FASTA 时抛出），随后是三道 XML 检查：结构检查、语义检查（校准冲突检测），以及（加上 `--beast2-validate` 时）BEAST2 实机验证（解析器对每个对象调用 `initAndValidate()`）。所有运行过的检查都通过后才写文件，任一失败都以非零码退出。不给 `--force` 时，`generate` 不会覆盖已存在的 `output.xml`。加上 `--diagnose`、`--fingerprint`、`--methods` 可以在同一次调用中写出 `diagnostics/report.html` 与可重复性制品。
 
 ### 步骤 4：运行校准诊断
 
@@ -110,11 +110,22 @@ beast -overwrite output.xml
 beast -overwrite -seed 1 output.xml
 ```
 
-每 `store_every` 个已记录样本，BEAST2 写出一个 `output.xml.state` 检查点，这正是中断的运行可以续算的原因。按上面的默认值（`store_every` 为 1000，且 trace 日志器每 1000 个样本记录一次），一条 1,000 万代的链大约会得到十个检查点。传 `mcmc.store_every: -1` 可关闭检查点，此时验证器会警告该链无法续算。
+每 `store_every` 代，BEAST2 写出一个 `output.xml.state` 检查点，这正是中断的运行可以续算的原因。按上面的默认值（`store_every` 为 1,000,000，即 1,000 万代的十分之一），一条 1,000 万代的链大约会得到十个检查点。传 `mcmc.store_every: -1` 可关闭检查点，此时验证器会警告该链无法续算。
 
 ## 3. 快速模式
 
-对于简单的单分区分析，使用 `quick` 命令：
+对于简单的单分区分析，使用 `quick` 命令。它需要比对之外再给一个仅含校准的 YAML：先创建下面的文件，并以 `calibrations.yaml` 为名保存在你执行命令的目录里——解析器按工作目录解析该路径，文件缺失属于配置检查错误，而不是警告：
+
+```yaml
+- name: "humanChimpMRCA"
+  taxa: ["human", "chimp"]
+  monophyletic: true
+  distribution:
+    type: "normal"
+    parameters: {mean: 6.0, sigma: 0.5}
+```
+
+现在执行命令：
 
 ```bash
 beast2py quick \
@@ -129,18 +140,7 @@ beast2py quick \
 
 这里的输出文件命名为 `quick_output.xml`，而不是沿用第 2 节的 `output.xml`：两个命令在没有 `--force` 时都不会覆盖已存在的输出文件，因此复用同一个名字只会让这次运行以拒绝写入收场，而不是把两次分析混进同一个文件。
 
-此外，`quick` 还接受 `--data-type auto|nucleotide|aminoacid`（默认 `auto`，即按比对中实际出现的残基推断序列类型，因此氨基酸比对在这里同样可用）、`--gamma-categories N`（默认 0，表示不使用 Gamma）、`--pre-burnin N`、`--name NAME`、`--force` 与 `-v/--verbose`。`quick` 与 `generate` 一样运行闸门 0 以及闸门 1/3、2/3；但 `quick` 没有 `--beast2-validate` 选项，因此闸门 3 不会在那里运行。`store_every` 的默认值也相同。
-
-校准 YAML 文件：
-
-```yaml
-- name: "humanChimpMRCA"
-  taxa: ["human", "chimp"]
-  monophyletic: true
-  distribution:
-    type: "normal"
-    parameters: {mean: 6.0, sigma: 0.5}
-```
+此外，`quick` 还接受 `--data-type auto|nucleotide|aminoacid`（默认 `auto`，即按比对中实际出现的残基推断序列类型，因此氨基酸比对在这里同样可用）、`--gamma-categories N`（默认 0，表示不使用 Gamma）、`--pre-burnin N`、`--name NAME`、`--force` 与 `-v/--verbose`。`quick` 与 `generate` 一样运行配置检查、结构检查与语义检查；但 `quick` 没有 `--beast2-validate` 选项，因此 BEAST2 实机验证不会在那里运行。`store_every` 的默认值也相同。
 
 ## 4. 多分区分析
 

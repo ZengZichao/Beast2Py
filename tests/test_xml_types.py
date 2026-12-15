@@ -229,7 +229,7 @@ def test_tip_dates(aln):
         enabled=True,
         trait_name="date-backward",
         units="year",
-        dates={t: str(i * 0.1) for i, t in enumerate(aln.taxa_names)},
+        dates={t: i * 0.1 for i, t in enumerate(aln.taxa_names)},
     )
     xml = XMLWriter(config).generate_xml()
     ET.fromstring(xml)

@@ -2,12 +2,12 @@
 
 **一个用于可重复分歧时间估计的 Python 框架，具备自动化校准先验指定、验证和诊断功能。**
 
-[English](README.md) | 中文
+[English](https://github.com/ZengZichao/Beast2Py/blob/main/README.md) | 中文
 
 [![CI](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/beast2py)](https://pypi.org/project/beast2py/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23088756.svg)](https://doi.org/10.5281/zenodo.23088756)
-[![许可证: MIT AND LGPL-2.1-only](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT%20AND%20LGPL--2.1--only-yellow.svg)](LICENSE)
+[![许可证: MIT AND LGPL-2.1-only](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT%20AND%20LGPL--2.1--only-yellow.svg)](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--6553--970X-a6ce39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-6553-970X)
 [![BEAST2 2.7.x](https://img.shields.io/badge/BEAST2-2.7.x-orange.svg)](https://www.beast2.org/)
@@ -29,11 +29,13 @@ Beast2Py 是一个 Python 框架，用于**规范化指定、验证和诊断 BEA
 | **校准溯源元数据** | 每个校准点记录化石来源、参考文献 DOI、校准类型（`hard`/`soft`，即硬/软边界） |
 | **可重复性框架** | YAML 配置版本化 + 分析指纹 + LaTeX 方法学描述 + Snakemake/Nextflow 管道生成 |
 
-### 三层功能集
+### 功能范围
 
-- **第一层（beautier 对齐）：** R 包 beautier 支持的全部功能
-- **第二层（beautier 不支持）：** beautier “Missing features/unsupported” 清单中计入二级子项后的全部 13 项（该清单有 10 个顶级条目；“Clock models” 按其 2 个子项计、“Tree priors” 按其 3 个子项计，故 8 + 2 + 3 = 13）：分布 offset、两条以上 DNA 比对、两套以上位点/时钟/树模型、两个以上 MRCA 先验、共享位点/时钟/树模型、氨基酸比对、超参数、松弛指数时钟、随机局部时钟、Calibrated Yule、Coalescent EBSP、Birth Death Skyline Serial、初始化策略。在这 13 项之外，Beast2Py 另加 SYM、TIM、TVM 核苷酸替换模型
-- **第三层（独有整合）：** 7 项诊断与可重复性能力在配置阶段的独有整合。个别能力在其他工具中以孤立形式存在（如 BEAUti2 2.7+ 内置交互式方法学段落查看器与先验分布预览、`beast -sampleFromPrior` 可对任意 XML 做先验采样），但作为一体化、可脚本化的配置阶段工作流尚无先例
+功能集可以按三组来读：
+
+- **与 beautier 对齐：** R 包 beautier 支持的全部功能
+- **beautier 不具备的能力：** beautier “Missing features/unsupported” 清单中计入二级子项后的全部 13 项（该清单有 10 个顶级条目；“Clock models” 按其 2 个子项计、“Tree priors” 按其 3 个子项计，故 8 + 2 + 3 = 13）：分布 offset、两条以上 DNA 比对、两套以上位点/时钟/树模型、两个以上 MRCA 先验、共享位点/时钟/树模型、氨基酸比对、超参数、松弛指数时钟、随机局部时钟、Calibrated Yule、Coalescent EBSP、Birth Death Skyline Serial、初始化策略。在这 13 项之外，Beast2Py 另加 SYM、TIM、TVM 核苷酸替换模型
+- **诊断与可重复性整合：** 7 项诊断与可重复性能力在配置阶段整合为一体。个别能力在其他工具中以孤立形式存在（如 BEAUti2 2.7+ 内置交互式方法学段落查看器与先验分布预览、`beast -sampleFromPrior` 可对任意 XML 做先验采样），但作为一体化、可脚本化的配置阶段工作流尚无先例
 
 ## 支持的功能
 
@@ -57,7 +59,7 @@ Beast2Py 是一个 Python 框架，用于**规范化指定、验证和诊断 BEA
 
 - Python 3.10 或更高版本
 - BEAST2 2.7.x。生成的 XML 面向 BEAST 2.7 的 `beast.base.*` 命名空间。持续集成针对 **2.7.7** 运行时核实，其中有一个尽力而为的步骤把 `BEAST.base` 包升级到 **2.7.8**；若该升级失败，作业只记录一条警告并继续在 2.7.7 上运行，因此一次全绿并不能证明当时用的是哪个版本（见[验证](#验证)）。其他 2.7.x 预期可用但未实测。BEAST 2.7.x 的 class 文件要求 **JDK 17 或更新版本**
-- JDK 17 或更新版本，仅在使用可选的 BEAST2 验证闸门（`--beast2-validate` / `validate --beast2`）时需要；其余功能为纯 Python
+- JDK 17 或更新版本，仅在使用可选的 BEAST2 实机验证（`--beast2-validate` / `validate --beast2`）时需要；其余功能为纯 Python
 
 ### 从 PyPI 安装
 
@@ -88,7 +90,7 @@ defusedxml >= 0.7
 
 ### 命令行使用
 
-以下每条命令都在仓库根目录实测通过。安装之后——从 PyPI 执行 `pip install beast2py`，或在克隆中执行 `pip install -e .`——即可直接用 `beast2py …`；未安装时把 `beast2py` 换成 `python3 -m beast2py.main` 即可（行为一致）。
+下面第一个代码块里的每条命令都在仓库根目录实测通过。安装之后——从 PyPI 执行 `pip install beast2py`，或在克隆中执行 `pip install -e .`——即可直接用 `beast2py …`；未安装时把 `beast2py` 换成 `python -m beast2py` 即可（行为一致）。
 
 ```bash
 # 从 YAML 配置文件生成 BEAST2 XML
@@ -96,9 +98,6 @@ beast2py generate --config examples/config_basic.yaml --output output_basic.xml 
 
 # 运行校准诊断（冲突检测 + 敏感性分析 + 可视化）
 beast2py diagnose --config examples/config_basic.yaml --report report.html --sensitivity --visualize
-
-# 把仅先验运行读回来：中位数、95% HPD、ESS、留一法位移
-beast2py prior-summary --trace full.log --reference loo.log --column treeHeight
 
 # 快速模式：单分区简单分析
 beast2py quick \
@@ -111,7 +110,7 @@ beast2py quick \
     --name quick_analysis \
     --output output_quick.xml
 
-# 验证生成的 XML（Level 1/2，即闸门 1 结构检查；加 --beast2 走 Level 2/2，即闸门 3 的 BEAST2 检查）
+# 验证生成的 XML（结构检查；加 --beast2 走 BEAST2 实机验证）
 beast2py validate --xml examples/output_basic.xml
 
 # 生成 LaTeX 方法学描述
@@ -127,7 +126,16 @@ beast2py pipeline --config examples/config_basic.yaml --type snakemake --output-
 beast2py list-models
 ```
 
-`generate` 与 `quick` 在没有 `--force` 时拒绝覆盖已存在的 `--output`；只要运行过的验证闸门中有任何一个失败就返回非零，并且**不写出任何文件**（见[验证](#验证)）。
+把仅先验运行读回来是唯一需要先自备输入的命令，因为仓库不附带 BEAST2 日志文件：
+
+```bash
+# 1. 运行 `diagnose --sensitivity` 产出的仅先验 XML，或任意 XML
+beast -sampleFromPrior output_basic.xml
+# 2. 汇总日志：中位数、95% HPD、ESS、留一法位移
+beast2py prior-summary --trace full.log --reference loo.log --column treeHeight
+```
+
+`generate` 与 `quick` 在没有 `--force` 时拒绝覆盖已存在的 `--output`；只要运行过的检查中有任何一个失败就返回非零，并且**不写出任何文件**（见[验证](#验证)）。命令把进度与诊断信息写到标准错误、把数据写到标准输出，因此 `beast2py methods > methods.tex` 只会捕获 LaTeX；仅当标准错误是终端且未设 `NO_COLOR`/`CLICOLOR=0` 时才使用颜色。
 
 ### API 使用
 
@@ -137,7 +145,7 @@ from beast2py.api import Beast2Py
 # 创建 API 实例
 b2p = Beast2Py()
 
-# 从 YAML 配置文件生成 XML。给出 `output` 时，XML 先走与 CLI 相同的验证闸门，
+# 从 YAML 配置文件生成 XML。给出 `output` 时，XML 先走与 CLI 相同的检查，
 # 全部通过才写盘；目标文件已存在时需要 force=True。
 xml_str = b2p.generate_xml("examples/config_basic.yaml", output="output_basic.xml")
 
@@ -162,18 +170,18 @@ models = b2p.list_models()
 print(models["substitution_models"])
 ```
 
-`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。闸门失败时抛出 `ValueError`，并保持输出文件原样。
+`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。结构检查或语义检查失败时抛出 `ValueError`，并保持输出文件原样。若显式要求了 BEAST2 实机验证而 BEAST2 无法触达，抛出 `Beast2UnavailableError`；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。两者都是 `Beast2GateError` 与 `RuntimeError` 的子类，因此 `except ValueError` 仍然只表示“Beast2Py 自己的检查拒绝了该文件”。
 
 ## 文档
 
 详细的文档位于 `docs/` 目录中：
 
-- **[使用手册](docs/user_manual_zh.md)** — 完整的安装、CLI/API、配置参考、诊断和故障排除手册
-- **[架构指南](docs/architecture_zh.md)** — 分层架构和模块设计的详细描述
-- **[教程](docs/tutorial_zh.md)** — 带有示例配置的分步教程
-- **[校准指南](docs/calibration_guide_zh.md)** — 指定校准先验与溯源元数据的指南
-- **[XML 格式指南](docs/xml_format_zh.md)** — 生成的 BEAST2 XML 格式描述
-- **[能力覆盖矩阵](docs/capability_coverage.md)** — 36 项声明能力逐条的闸门 3 证据（仅英文版）
+- **[使用手册](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_zh.md)** — 完整的安装、CLI/API、配置参考、诊断和故障排除手册
+- **[架构指南](https://github.com/ZengZichao/Beast2Py/blob/main/docs/architecture_zh.md)** — 分层架构和模块设计的详细描述
+- **[教程](https://github.com/ZengZichao/Beast2Py/blob/main/docs/tutorial_zh.md)** — 带有示例配置的分步教程
+- **[校准指南](https://github.com/ZengZichao/Beast2Py/blob/main/docs/calibration_guide_zh.md)** — 指定校准先验与溯源元数据的指南
+- **[XML 格式指南](https://github.com/ZengZichao/Beast2Py/blob/main/docs/xml_format_zh.md)** — 生成的 BEAST2 XML 格式描述
+- **[能力覆盖矩阵](https://github.com/ZengZichao/Beast2Py/blob/main/docs/capability_coverage.md)** — 36 项声明能力逐条的 BEAST2 实机验证证据（仅英文版）
 
 每份手册还各有一节**严格校验**，逐条列出解析器拒绝的输入以及对应的报错原文。
 
@@ -214,7 +222,7 @@ print(models["substitution_models"])
 
 - `beast2py/` — Beast2Py Python 包源代码（CLI、API、配置解析、XML 生成、诊断、可重复性、验证等模块）
 - `examples/` — 19 个示例配置文件、示例比对数据（FASTA）和示例输出制品
-- `tests/` — 测试套件（共收集 624 个测试：603 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成验证测试）
+- `tests/` — 测试套件（共收集 725 个测试：704 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成验证测试）
 - `beast2py/tools/` — 随包发布的无头 BEAST2 验证助手（`Beast2Validator.java` 源码，含预编译的 `classes/` 与 `launcher.jar`），由 `pyproject.toml` 以 `package-data` 随 wheel 打包发布；仓库根目录仅保留同名的薄包装 `beast2_validate.sh`
 - `docs/` — 使用手册、架构指南、教程、校准指南和 XML 格式指南（中英文），以及能力覆盖矩阵（仅英文版）
 - `beast2_validate.sh` — 无头 BEAST2 验证启动脚本（需要 `BEAST.base.jar` 与 JDK 17+；自动探测 `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`，也可设 `BEAST2_JAR`）
@@ -228,38 +236,41 @@ print(models["substitution_models"])
 
 ## 验证
 
-`generate` 与 `quick` 依次运行四道编号检查：先是对输入做闸门 0 校验，再是判定已组装 XML 的三道生成闸门。只要运行过的检查报告失败，命令就返回非零，并且 **不写出输出文件**。输出文件已存在时需要 `--force`，否则拒绝；同级 `.fingerprint.json` / `.methods.tex` 将变为陈旧文件时，命令会给出警告。四道检查是：
+`generate` 与 `quick` 依次运行四道检查：先是对输入做配置检查，再是判定已组装 XML 的三道检查。只要运行过的检查报告失败，命令就返回非零，并且 **不写出输出文件**。输出文件已存在时需要 `--force`，否则拒绝；同级 `.fingerprint.json` / `.methods.tex` 将变为陈旧文件时，命令会给出警告。四道检查是：
 
-0. **输入的解析期校验（闸门 0）** — 读 YAML 与 FASTA 时抛出的校准溯源规则与比对字符校验。它发生在 XML 字符串存在之前，所以打印的闸门分母仍是 `/3`，标签也写成 `Gate 0 (parse-time, before the 3 generation gates)`。这一关失败会以退出码 1 返回一条 `Configuration error`，并且根本不进入生成闸门。
-1. **结构检查（闸门 1）** — XML 格式正确性与必需元素、id/idref 一致性、重复 ID、初值落在边界内、序列数据完整性；同时确认每个被估计参数都带 `Prior`；算子的两条不变式（每个被估计状态节点都配有算子、没有算子挂在固定参数上）则在更早一步、由构建 XML 的写入器强制
-2. **校准冲突检测（闸门 2）** — 嵌套支系（含根校准）之间的时间一致性、同一节点矛盾与相交非嵌套的单系拓扑冲突；无法从支系包含关系排出年龄先后的配对——父节点按冠群校准、子节点按茎群校准——会被报告为状态值 `unchecked`，而不是通过；先验相似度是描述性的，默认关闭
-3. **BEAST2 检查（闸门 3，可选，`--beast2-validate`）** — 无头 BEAST2 `XMLParser` 在解析之后会对每个对象调用 `initAndValidate()`，因此检查的是模型能否**完成初始化**，不只是能否解析
+1. **配置检查** — 读 YAML 与 FASTA 时抛出的校准溯源规则与比对字符校验。它发生在 XML 字符串存在之前。这一关失败会打印 `[ERROR] Config check failed: Configuration error: …`，以退出码 1 返回，并且根本不进入后续检查。
+2. **结构检查** — XML 格式正确性与必需元素、id/idref 一致性、重复 ID、初值落在边界内、序列数据完整性；同时确认每个被估计参数都带 `Prior`；算子的两条不变式（每个被估计状态节点都配有算子、没有算子挂在固定参数上）则在更早一步、由构建 XML 的写入器强制。
+3. **语义检查** — 嵌套支系（含根校准）之间的时间一致性、同一节点矛盾与相交非嵌套的单系拓扑冲突；无法从支系包含关系排出年龄先后的配对——父节点按冠群校准、子节点按茎群校准——会被报告为状态值 `unchecked`，而不是通过；先验相似度是描述性的，默认关闭。校准点少于两个时，该行打印 `nothing to compare`，而不是 `passed`。
+4. **BEAST2 实机验证**（可选，`--beast2-validate`）— 无头 BEAST2 `XMLParser` 在解析之后会对每个对象调用 `initAndValidate()`，因此检查的是模型能否**完成初始化**，不只是能否解析。
+
+每道检查打印它回答了什么问题（`Config check`、`Structural check`、`Semantic check`、`BEAST2 live validation`），而不是一个编号，因此一行绿色结果不会被误读成另一道检查。`diagnose` 复用同一个冲突检测器，即便报告里有 error 级冲突也仍退出 0；加 `--fail-on-conflict` 后，error 级冲突会改为退出 1。逐命令的退出码与判定表见[手册附录 A](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_zh.md#附录-a-退出码与判定)。
 
 **验证不能证明什么**：四道检查都不能判断模型是否回答了你的生物学问题。BEAST2 能顺利初始化的模型，仍然可能是错误的模型。
 
-**闸门 2 的能力边界（逐条列出）。** 闸门 2 只读 YAML，因此它判定的是*指定边缘先验*及其所附分类单元集合的结构，仅此而已。它可以检出：同一节点上互不相容或重复的一对校准；嵌套配对中父先验 **整体**年轻于子先验；一组任何有根树都无法同时满足的单系声明；以及语义非法的组合（根节点 + originate、tipsonly + originate、超出支撑集或非有限的分布参数）。它**不能**检出，因而“闸门 2 通过”也**不排除**以下各项：
+**语义检查的能力边界（逐条列出）。** 语义检查只读 YAML，因此它判定的是*指定边缘先验*及其所附分类单元集合的结构，仅此而已。它可以检出：同一节点上互不相容或重复的一对校准；嵌套配对中父先验 **整体**年轻于子先验；一组任何有根树都无法同时满足的单系声明；以及语义非法的组合（根节点 + originate、tipsonly + originate、超出支撑集或非有限的分布参数）。它**不能**检出，因而“语义检查通过”也**不排除**以下各项：
 
 1. **有效边缘先验被扭曲**——树先验、拓扑约束与其余校准可以在不存在任何结构矛盾的情况下截断或改变某个指定先验；
 2. **后验主导**——判定它需要似然，也就是配对的后验样本轨迹，而 Beast2Py 既不运行也不读取后验；
 3. **MCMC 不收敛**、混合不良或 ESS 不足；
 4. **数据不足以约束某个节点**——这是比对与模型的性质，不是配置文件的性质。
 
-上述四条所依赖的四种分布彼此不同，手册、命令行提示与 HTML 报告使用同一套名称：*指定边缘先验*是 YAML 写下的分布；*有效边缘先验*是在树先验与其余校准共同作用后该节点实际抽样的边缘分布，只能靠仅先验运行观察；*联合有效先验*是两个及以上节点年龄的联合分布，需要联合样本而非把各列边缘拼起来；*后验*是似然作用之后的分布，Beast2Py 不给出任何后验估计。第 1–4 条会随绿色的闸门 2 结果一并由 `generate`、`quick`、`diagnose` 打印，并写入 HTML 报告，因此这条边界不会因别处改写文字而与输出脱节。
+上述四条所依赖的四种分布彼此不同，手册、命令行提示与 HTML 报告使用同一套名称：*指定边缘先验*是 YAML 写下的分布；*有效边缘先验*是在树先验与其余校准共同作用后该节点实际抽样的边缘分布，只能靠仅先验运行观察；*联合有效先验*是两个及以上节点年龄的联合分布，需要联合样本而非把各列边缘拼起来；*后验*是似然作用之后的分布，Beast2Py 不给出任何后验估计。第 1–4 条会随绿色的语义检查结果一并由 `generate`、`quick`、`diagnose` 打印，并写入 HTML 报告，因此这条边界不会因别处改写文字而与输出脱节。
 
-闸门 3 只在装有 BEAST2 与 JDK 17 的环境里才会运行。若你显式要求 `--beast2-validate`，而环境中找不到 BEAST2，生成会以退出码 2 停止且不写任何文件——只读退出码的 CI 因此不会把“BEAST2 缺失”当成通过。`--allow-unvalidated` 可以恢复“照样写出”的行为，此时不应把该 XML 称为“已通过 BEAST2 验证”。独立的 `validate --beast2` 现在按同一种方式拒绝：退出码 2 并打印 `Level 2/2 not run (Gate 3, …)`，同样接受同名的 `--allow-unvalidated` 豁免，因此同一个缺失的运行时不可能在一个命令里是绿的、在另一个命令里是红的。`validate` 保留自己的两级措辞并打印映射关系：Level 1/2 对应闸门 1（结构检查），Level 2/2 对应闸门 3（BEAST2 解析 + 模型初始化）。
+BEAST2 实机验证只在装有 BEAST2 与 JDK 17 的环境里才会运行。若你显式要求 `--beast2-validate`，而环境中找不到 BEAST2，生成会以退出码 2 停止且不写任何文件——只读退出码的 CI 因此不会把“BEAST2 缺失”当成通过。`--allow-unvalidated` 可以恢复“照样写出”的行为，此时不应把该 XML 称为“已通过 BEAST2 验证”。独立的 `validate --beast2` 按同一种方式拒绝：退出码 2 并打印 `Level 2/2 not run (BEAST2 live validation, …)`，同样接受同名的 `--allow-unvalidated` 豁免，因此同一个缺失的运行时不可能在一个命令里是绿的、在另一个命令里是红的。`validate` 保留自己的两级措辞并打印映射关系：Level 1/2 对应结构检查，Level 2/2 对应 BEAST2 实机验证。
 
-闸门 3 也不校验附加包之间的依赖。`XMLParser` 会解析并加载文件点名的类，从不查阅已安装附加包的 `version.xml`，所以引用 `nestedsampling.gss.NS` 的 XML，即便缺少 `NS` 声明的 `MODEL_SELECTION` 依赖照样能被解析、加载并初始化。这是解析器本身的性质，而不是某个环境的性质：上述结果核实所用的项目本地运行时——`tools/` 下的 BEAST 2.7.7 及其自带 OpenJDK 17.0.3、`BDSKY` 1.5.1、`NS` 1.2.2 与 `MODEL_SELECTION` 1.6.2——确实装着 `MODEL_SELECTION`，而 CI 只是尽力抓取该包，因此有可能缺失。因此闸门 3 变绿并不说明附加包集合是完整的；运行嵌套抽样分析前请先安装 `MODEL_SELECTION`。持续集成用 BEAST2 **2.7.7** 运行时执行闸门 3，随后尽力把 `BEAST.base` 包升级到 **2.7.8**。
+BEAST2 实机验证也不校验附加包之间的依赖。`XMLParser` 会解析并加载文件点名的类，从不查阅已安装附加包的 `version.xml`，所以引用 `nestedsampling.gss.NS` 的 XML，即便缺少 `NS` 声明的 `MODEL_SELECTION` 依赖照样能被解析、加载并初始化。这是解析器本身的性质，而不是某个环境的性质：上述结果核实所用的项目本地运行时——`tools/` 下的 BEAST 2.7.7 及其自带 OpenJDK 17.0.3、`BDSKY` 1.5.1、`NS` 1.2.2 与 `MODEL_SELECTION` 1.6.2——确实装着 `MODEL_SELECTION`，而 CI 只是尽力抓取该包，因此有可能缺失。因此实机验证变绿并不说明附加包集合是完整的；运行嵌套抽样分析前请先安装 `MODEL_SELECTION`。持续集成用 BEAST2 **2.7.7** 运行时执行实机验证，随后尽力把 `BEAST.base` 包升级到 **2.7.8**。
 
 该升级是尽力而为的：若取包失败，工作流只记录一条警告并继续在 2.7.7 上运行，因此一次全绿并不能证明当时用的是哪个版本。真正核实过的范围是 BEAST 2.7.7 / 2.7.8 这一区间；其他 2.7.x 未实测。`integration` 作业会打印它实际解析到的版本，所以确切的版本组合在运行日志里可见，而不是靠假设。
 
-测试套件共收集 624 个测试（603 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了闸门 3；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
+测试套件共收集 725 个测试（704 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
 
 ## 可重复性
 
 Beast2Py 生成以下可重复性制品：
 
-- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-683694fabe0b-0.2.1`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹
+- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-683694fabe0b-0.2.1`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹。`beast2py fingerprint -o` 写出 10 个键；`generate --fingerprint` 多写第 11 个键 `xml_digest`，因为只有这条路径同时组装了 XML
 - **数据摘要** — XML 注释里除标识符外还带一个独立的摘要：16 位十六进制，覆盖比对的**内容**。生成时刻的墙钟时间只出现在 `.fingerprint.json` 侧车文件里，绝不写进 XML
+- **报告与诊断产物** — `generate --diagnose` 在输出旁写出 `diagnostics/report.html`、N+1 份敏感性 XML、清单与校准密度图；`diagnose --report` 是同一份报告的独立入口
 - **LaTeX 方法学描述** — 可直接用于论文的方法学段落
 - **Snakemake/Nextflow 管道** — 端到端可重复工作流文件
 - **校准溯源** — 每个校准点的化石来源、参考文献 DOI 和校准类型
@@ -296,17 +307,17 @@ Beast2Py 的差异点在于把以下能力整合为一条配置阶段流水线�
 
 ## 许可证
 
-本包为 MIT；随包捆绑的 BEAST2 包管理类为 LGPL-2.1（见 `beast2py/tools/NOTICE`）。SPDX 标识为 `MIT AND LGPL-2.1-only`。详见 [LICENSE](LICENSE)。
+本包为 MIT；随包捆绑的 BEAST2 包管理类为 LGPL-2.1（见 `beast2py/tools/NOTICE`）。SPDX 标识为 `MIT AND LGPL-2.1-only`。详见 [LICENSE](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE)。
 
 ## 引用
 
 如果你在研究中使用 Beast2Py，请引用本软件：
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.0. Zenodo. https://doi.org/10.5281/zenodo.23088756
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.1. Zenodo. https://doi.org/10.5281/zenodo.24339566
 
-机器可读的引用元数据见 [CITATION.cff](CITATION.cff)。
+机器可读的引用元数据见 [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff)。
 
-仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；v0.1.1 与 v0.1.2 的版本 DOI 分别为 [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757) 与 [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)；v0.2.0 的版本 DOI 在标签归档时签发。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。
+仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；各版本 DOI 为：v0.2.1 = [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566)、v0.2.0 = [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583)、v0.1.2 = [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)、v0.1.1 = [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757)。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。
 
 ## 开发
 
@@ -321,7 +332,7 @@ black --check .
 pytest tests -v -rs
 ```
 
-`main` 分支受保护：`ci-gate` 检查必须通过才能合并，因此测试、lint 或打包步骤失败的 PR 无法合入。完整检查清单、本地运行 BEAST2 验证闸门的方法，以及修改 `beast2py/tools/Beast2Validator.java` 后需要注意的事项，都见 [CONTRIBUTING.md](CONTRIBUTING.md)。报告安全问题请勿开 issue，见 [SECURITY.md](SECURITY.md)。
+`main` 分支受保护：`ci-gate` 检查必须通过才能合并，因此测试、lint 或打包步骤失败的 PR 无法合入。完整检查清单、本地运行 BEAST2 实机验证的方法，以及修改 `beast2py/tools/Beast2Validator.java` 后需要注意的事项，都见 [CONTRIBUTING.md](https://github.com/ZengZichao/Beast2Py/blob/main/CONTRIBUTING.md)。报告安全问题请勿开 issue，见 [SECURITY.md](https://github.com/ZengZichao/Beast2Py/blob/main/SECURITY.md)。
 
 ## 作者
 

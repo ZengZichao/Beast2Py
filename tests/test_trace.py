@@ -281,11 +281,14 @@ class TestPriorSummaryCLI:
             [[float(i), float(i) + 5.0] for i in range(40)],
         )
         assert main(["prior-summary", "--trace", str(log)]) == 0
-        out = capsys.readouterr().out
+        captured = capsys.readouterr()
+        out = captured.out
         assert out.splitlines()[0].startswith("scenario\tparameter\tmedian")
         assert "treeHeight" in out and "A" in out or "mrca.age(A.taxonset)" in out
-        assert "prior-only marginals" in out
-        assert "posterior-dominance claim" in out
+        # The TSV is the data; the caveat that these are prior-only marginals is
+        # a log line, so it goes to stderr and cannot corrupt a piped table.
+        assert "prior-only marginals" in captured.err
+        assert "posterior-dominance claim" in captured.err
 
     def test_reference_adds_the_shift_columns(self, tmp_path, capsys):
         from beast2py.main import main
@@ -456,9 +459,8 @@ class TestCombinedChainsKeepTheirIdentity:
         shuffled_summary = summarise_column(shuffled, "x", ess_minimum=5)
         # Per-chain estimates must not depend on the order the files were
         # listed in (all NaN here because every chain is constant).
-        assert len(forward_summary.ess_per_chain) == len(shuffled_summary.ess_per_chain)
-        assert all(
-            f != f and s != s
-            for f, s in zip(forward_summary.ess_per_chain, shuffled_summary.ess_per_chain)
-        )
+        forward_ess = forward_summary.ess_per_chain or []
+        shuffled_ess = shuffled_summary.ess_per_chain or []
+        assert len(forward_ess) == len(shuffled_ess)
+        assert all(f != f and s != s for f, s in zip(forward_ess, shuffled_ess))
         assert forward_summary.median == shuffled_summary.median

@@ -4,7 +4,7 @@
 
 ## 概述
 
-Beast2Py 生成兼容 BEAST2 v2.7.x 的 XML 文件，使用 `xml.etree.ElementTree` 构建，并已在 BEAST 2.7.7 运行时上核实（其中 `BEAST.base` 包升级到 2.7.8）。本文档描述工具生成的 XML 结构。工具在内存中组装 XML，验证闸门（结构与语义检查、校准冲突检测，以及按需开启的 BEAST2 解析 + `initAndValidate()`）全部通过后，才把结果写到磁盘。因此磁盘上的文件一定具有下述结构。
+Beast2Py 生成兼容 BEAST2 v2.7.x 的 XML 文件，使用 `xml.etree.ElementTree` 构建，并已在 BEAST 2.7.7 运行时上核实（其中 `BEAST.base` 包升级到 2.7.8）。本文档描述工具生成的 XML 结构。工具在内存中组装 XML，配置检查、结构检查、语义检查（校准冲突检测）以及按需开启的 BEAST2 实机验证（解析 + `initAndValidate()`）全部通过后，才把结果写到磁盘。因此磁盘上的文件一定具有下述结构。
 
 ## XML 结构
 
@@ -42,10 +42,10 @@ Beast2Py 生成兼容 BEAST2 v2.7.x 的 XML 文件，使用 `xml.etree.ElementTr
     </distribution>
 
     <!-- 4. MCMC 运行配置 -->
-    <run id="mcmc" spec="MCMC" chainLength="10000000" preBurnin="0" storeEvery="1000">
+    <run id="mcmc" spec="MCMC" chainLength="10000000" preBurnin="0" storeEvery="1000000">
         <init spec="beast.base.evolution.tree.coalescent.RandomTree" id="randomTree"
-              initial="@tree" taxa="@alignment" rootHeight="10.275">...</init>
-        <state id="state" storeEvery="1000">...</state>
+              initial="@tree" taxa="@alignment" rootHeight="7.233">...</init>
+        <state id="state" storeEvery="1000000">...</state>
         <distribution idref="posterior"/>
         <operator>...</operator>
         <logger id="tracelog" .../>
@@ -76,7 +76,7 @@ Beast2Py 生成兼容 BEAST2 v2.7.x 的 XML 文件，使用 `xml.etree.ElementTr
 
 ### `<run>` 元素的属性
 
-`chainLength`、`preBurnin`、`storeEvery` 写在 `<run>` 上（`storeEvery` 同时也写在 `<state>` 上）。`storeEvery` 计量的是**已记录的样本数**，不是代数；除非 `mcmc.store_every` 另有指定，它默认为 `max(1, chain_length // 10000)`。XML 中刻意**没有 `seed` 属性**：BEAST2 的 `MCMC` 没有 `seed` 输入，写出一个会让 XML 无法解析——随机数种子是命令行参数 `beast -seed N`。日志文件名里仍可以出现 `$(seed)` 宏，由 BEAST2 在运行时展开。
+`chainLength`、`preBurnin`、`storeEvery` 写在 `<run>` 上（`storeEvery` 同时也写在 `<state>` 上）。`storeEvery` 计量的是**代数**，不是已记录的样本数；除非 `mcmc.store_every` 另有指定，它默认为 `max(1, chain_length // 10)`（上面这条 1,000 万代的链即 1,000,000）。XML 中刻意**没有 `seed` 属性**：BEAST2 的 `MCMC` 没有 `seed` 输入，写出一个会让 XML 无法解析——随机数种子是命令行参数 `beast -seed N`。日志文件名里仍可以出现 `$(seed)` 宏，由 BEAST2 在运行时展开。
 
 当 `mcmc.type: nested_sampling` 时，`<run>` 元素改用附加包自己的引擎：
 
@@ -106,7 +106,7 @@ beast.base.evolution.alignment:beast.base.evolution.speciation:beast.pkgmgmt:bea
         <siteModel id="gene1.siteModel" spec="SiteModel">...</siteModel>
         <branchRateModel id="gene1.clockModel"
                          spec="beast.base.evolution.branchratemodel.UCRelaxedClockModel"
-                         normalize="true">...</branchRateModel>
+                         meanInRealSpace="true">...</branchRateModel>
     </distribution>
     <distribution id="gene2.treeLikelihood" spec="TreeLikelihood" data="@gene2" tree="@tree">
         <siteModel idref="gene1.siteModel"/>           <!-- 共享位点模型 -->
@@ -159,7 +159,7 @@ beast.base.evolution.alignment:beast.base.evolution.speciation:beast.pkgmgmt:bea
 | UC 松弛指数 | `UCRelaxedClockModel` |
 | 随机局部时钟 | `RandomLocalClockModel` |
 
-UCLN 与 UCE 共用 `UCRelaxedClockModel` 这个 spec，区别只在分支速率分布：前者是 `M = 1`、`S = ucld.stdev` 的 `LogNormalDistributionModel`，后者是一个 `Exponential`，它的 `mean` 是写死的字面量 `<parameter name="mean" value="1.0"/>`；两种情况下，用户侧的 `ucld.mean` 都不接进这个分布，而是作为 `clock.rate` 输入挂在 `UCRelaxedClockModel` 元素上。只有 UCLN 与 UCE 这两个松弛型的 `UCRelaxedClockModel` 元素带 `normalize="true"`，与 BEAUti 的参考版式一致，从而保持速率与节点年龄可识别；随机局部时钟产出 `RandomLocalClockModel`，带 `ratesAreMultipliers="false"` 且**没有** `normalize` 属性，它还会额外引入两个专属状态节点 `rates` 与 `indicators`。
+UCLN 与 UCE 共用 `UCRelaxedClockModel` 这个 spec，区别只在分支速率分布：前者是 `M = 1`、`S = ucld.stdev` 的 `LogNormalDistributionModel`，后者是一个 `Exponential`，它的 `mean` 是写死的字面量 `<parameter name="mean" value="1.0"/>`；两种情况下，用户侧的 `ucld.mean` 都不接进这个分布，而是作为 `clock.rate` 输入挂在 `UCRelaxedClockModel` 元素上。UCLN 的 `LogNormalDistributionModel` 带 `meanInRealSpace="true"`（`M` 固定为 1），`UCRelaxedClockModel` 元素**不带** `normalize` 属性，从而按真实时间单位解读平均速率并保持相对速率可识别。随机局部时钟产出 `RandomLocalClockModel`，带 `ratesAreMultipliers="false"`，并额外引入两个专属状态节点 `rates` 与 `indicators`。
 
 ## 分析指纹
 
