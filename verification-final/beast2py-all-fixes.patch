@@ -605,7 +605,7 @@ index 8648d48..2bbf747 100644
  `github`, `needs`, `vars` and `inputs` are available there — a variable keeps the
  opt-in visible in the workflow file. The publish action itself
 diff --git a/README.md b/README.md
-index 6c716fc..79aaca0 100644
+index 6c716fc..66b8bb9 100644
 --- a/README.md
 +++ b/README.md
 @@ -2,12 +2,12 @@
@@ -717,7 +717,7 @@ index 6c716fc..79aaca0 100644
  # pass; an existing file is refused unless force=True.
  xml_str = b2p.generate_xml("examples/config_basic.yaml", output="output_basic.xml")
  
-@@ -169,18 +181,23 @@ print(models["substitution_models"])
+@@ -169,18 +181,25 @@ print(models["substitution_models"])
  ```
  
  `generate_xml()`, `quick_generate()` and the all-in-one `generate()` all take
@@ -725,9 +725,11 @@ index 6c716fc..79aaca0 100644
 +`force=False`; a failed structural or semantic check raises `ValueError` and
 +leaves the output untouched. When BEAST2 live validation was requested and
 +BEAST2 cannot be reached, the call raises `Beast2UnavailableError`; when BEAST2
-+rejects the model it raises `Beast2ValidationError`. Both are subclasses of
-+`Beast2GateError` and of `RuntimeError`, so `except ValueError` keeps meaning
-+"a Beast2Py check refused this file".
++rejects the model it raises `Beast2ValidationError`. `Beast2UnavailableError`
++is a subclass of `Beast2ValidationError`, which derives from `RuntimeError`, so
++`except Beast2ValidationError` covers both and `except ValueError` keeps meaning
++"a Beast2Py check refused this file". The former base-class name
++`Beast2GateError` remains as a deprecated alias that warns when it is used.
  
  ## Documentation
  
@@ -748,16 +750,16 @@ index 6c716fc..79aaca0 100644
  
  Each manual also carries a **strict validation** section listing every input the parser now rejects and the error message it produces.
  
-@@ -225,7 +242,7 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
+@@ -225,7 +244,7 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
  
  - `beast2py/` — Source code of the Beast2Py Python package (CLI, API, configuration parsing, XML generation, diagnostics, reproducibility, and validation modules)
  - `examples/` — 19 example configurations, example alignments (FASTA), and example output artifacts
 -- `tests/` — Test suite (624 collected tests: 603 unit, semantic and release-integrity tests + 21 BEAST2 integration tests)
-+- `tests/` — Test suite (725 collected tests: 704 unit, semantic and release-integrity tests + 21 BEAST2 integration tests)
++- `tests/` — Test suite (734 collected tests: 713 unit, semantic and release-integrity tests + 21 BEAST2 integration tests)
  - `beast2py/tools/` — Headless BEAST2 validation helper bundled *inside* the package (`Beast2Validator.java` source plus the precompiled `classes/` and `launcher.jar`), shipped as `package-data` by `pyproject.toml`; the repository root keeps only a thin `beast2_validate.sh` wrapper
  - `docs/` — User manual, architecture guide, tutorial, calibration guide, and XML format guide (Chinese and English), plus the capability coverage matrix (English only)
  - `beast2_validate.sh` — Launcher script for headless BEAST2 validation (needs `BEAST.base.jar` and JDK 17 or newer; it auto-detects `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`, or set `BEAST2_JAR`)
-@@ -239,40 +256,50 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
+@@ -239,40 +258,50 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
  
  ## Validation
  
@@ -829,7 +831,7 @@ index 6c716fc..79aaca0 100644
  
  1. **distortion of the effective marginal prior** — the tree prior, the
     topological constraints and the remaining calibrations can truncate or reshape
-@@ -291,47 +318,48 @@ visible only from a prior-only run; a *joint effective prior* is the simultaneou
+@@ -291,47 +320,48 @@ visible only from a prior-only run; a *joint effective prior* is the simultaneou
  distribution of two or more node ages, which needs joint samples rather than a
  pile of per-column marginals; a *posterior* is what the likelihood produces, and
  Beast2Py produces no estimate of it. Items 1–4 are printed by `generate`, `quick`
@@ -874,7 +876,7 @@ index 6c716fc..79aaca0 100644
  resolved, so the exact combination is visible in the run log rather than assumed.
  
 -The test suite comprises 624 collected tests (603 unit/semantic/release-integrity + 21 BEAST2
-+The test suite comprises 725 collected tests (704 unit/semantic/release-integrity + 21 BEAST2
++The test suite comprises 734 collected tests (713 unit/semantic/release-integrity + 21 BEAST2
  integration). The integration tests generate XML from all 19 example
  configurations plus the `quick` path and the committed `output_basic.xml`, and
  check each with the real BEAST2 parser and model initialisation. When the
@@ -892,7 +894,7 @@ index 6c716fc..79aaca0 100644
  - **LaTeX methods description** — Publication-ready methods paragraph
  - **Snakemake/Nextflow workflow templates** — Reproducible workflow files (templates: review before running on a cluster)
  - **Calibration provenance** — Fossil source, reference DOI, and calibration type for each calibration point
-@@ -373,24 +401,25 @@ requires for that compilation unit.
+@@ -373,24 +403,25 @@ requires for that compilation unit.
  
  ## License
  
@@ -927,7 +929,7 @@ index 6c716fc..79aaca0 100644
  
  ## Development
  
-@@ -407,9 +436,9 @@ pytest tests -v -rs
+@@ -407,9 +438,9 @@ pytest tests -v -rs
  
  `main` is protected: the `ci-gate` check has to pass before anything can be merged, so a
  pull request with a failing test, lint or packaging step cannot land. See
@@ -941,7 +943,7 @@ index 6c716fc..79aaca0 100644
  ## Author
  
 diff --git a/README_zh.md b/README_zh.md
-index c5780c0..7662725 100644
+index c5780c0..d82e6e0 100644
 --- a/README_zh.md
 +++ b/README_zh.md
 @@ -2,12 +2,12 @@
@@ -1046,7 +1048,7 @@ index c5780c0..7662725 100644
  ```
  
 -`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。闸门失败时抛出 `ValueError`，并保持输出文件原样。
-+`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。结构检查或语义检查失败时抛出 `ValueError`，并保持输出文件原样。若显式要求了 BEAST2 实机验证而 BEAST2 无法触达，抛出 `Beast2UnavailableError`；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。两者都是 `Beast2GateError` 与 `RuntimeError` 的子类，因此 `except ValueError` 仍然只表示“Beast2Py 自己的检查拒绝了该文件”。
++`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。结构检查或语义检查失败时抛出 `ValueError`，并保持输出文件原样。若显式要求了 BEAST2 实机验证而 BEAST2 无法触达，抛出 `Beast2UnavailableError`；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。`Beast2UnavailableError` 是 `Beast2ValidationError` 的子类，后者继承 `RuntimeError`，因此 `except Beast2ValidationError` 同时覆盖两种情况，而 `except ValueError` 仍然只表示“Beast2Py 自己的检查拒绝了该文件”。基类旧名 `Beast2GateError` 保留为弃用别名，取用时给出警告。
  
  ## 文档
  
@@ -1072,7 +1074,7 @@ index c5780c0..7662725 100644
  - `beast2py/` — Beast2Py Python 包源代码（CLI、API、配置解析、XML 生成、诊断、可重复性、验证等模块）
  - `examples/` — 19 个示例配置文件、示例比对数据（FASTA）和示例输出制品
 -- `tests/` — 测试套件（共收集 624 个测试：603 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成验证测试）
-+- `tests/` — 测试套件（共收集 725 个测试：704 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成验证测试）
++- `tests/` — 测试套件（共收集 734 个测试：713 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成验证测试）
  - `beast2py/tools/` — 随包发布的无头 BEAST2 验证助手（`Beast2Validator.java` 源码，含预编译的 `classes/` 与 `launcher.jar`），由 `pyproject.toml` 以 `package-data` 随 wheel 打包发布；仓库根目录仅保留同名的薄包装 `beast2_validate.sh`
  - `docs/` — 使用手册、架构指南、教程、校准指南和 XML 格式指南（中英文），以及能力覆盖矩阵（仅英文版）
  - `beast2_validate.sh` — 无头 BEAST2 验证启动脚本（需要 `BEAST.base.jar` 与 JDK 17+；自动探测 `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`，也可设 `BEAST2_JAR`）
@@ -1116,7 +1118,7 @@ index c5780c0..7662725 100644
  该升级是尽力而为的：若取包失败，工作流只记录一条警告并继续在 2.7.7 上运行，因此一次全绿并不能证明当时用的是哪个版本。真正核实过的范围是 BEAST 2.7.7 / 2.7.8 这一区间；其他 2.7.x 未实测。`integration` 作业会打印它实际解析到的版本，所以确切的版本组合在运行日志里可见，而不是靠假设。
  
 -测试套件共收集 624 个测试（603 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了闸门 3；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
-+测试套件共收集 725 个测试（704 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
++测试套件共收集 734 个测试（713 个单元/语义/发布完整性测试 + 21 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
  
  ## 可重复性
  
@@ -1161,21 +1163,29 @@ index c5780c0..7662725 100644
  ## 作者
  
 diff --git a/beast2py/__init__.py b/beast2py/__init__.py
-index 8f1d871..799a616 100644
+index 8f1d871..257c9f8 100644
 --- a/beast2py/__init__.py
 +++ b/beast2py/__init__.py
-@@ -28,7 +28,10 @@ __license__ = "MIT AND LGPL-2.1-only"
+@@ -20,6 +20,9 @@ Both modes provide identical functionality. The API is recommended for
+ programmatic use, pipeline integration, and Jupyter notebook workflows.
+ """
  
++import warnings
++from typing import Any
++
+ __version__ = "0.2.1"
+ __author__ = "曾子超 (Zichao Zeng)"
+ __email__ = "zengzichao@sjtu.edu.cn"
+@@ -29,6 +32,8 @@ __license__ = "MIT AND LGPL-2.1-only"
  # Convenience imports for common API usage
  from .api import (
-+    Beast2GateError,
      Beast2Py,
 +    Beast2UnavailableError,
 +    Beast2ValidationError,
      generate_xml,
      quick_generate,
      diagnose,
-@@ -70,6 +73,10 @@ from .models import (
+@@ -70,6 +75,10 @@ from .models import (
  __all__ = [
      # API class
      "Beast2Py",
@@ -1186,6 +1196,41 @@ index 8f1d871..799a616 100644
      # Module-level API functions
      "generate_xml",
      "quick_generate",
+@@ -105,3 +114,34 @@ __all__ = [
+     "TipDatesConfig",
+     "TreePriorType",
+ ]
++
++_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
++"""Old public spellings kept importable, mapped to their replacement.
++
++``from beast2py import Beast2GateError`` still works and returns the very same
++class, but emits a ``DeprecationWarning`` so callers migrate to the name that
++matches what the tool actually does.
++"""
++
++
++def __getattr__(name: str) -> Any:
++    """Resolve a deprecated public spelling (PEP 562).
++
++    Args:
++        name: Attribute looked up on this module.
++
++    Returns:
++        The object the deprecated name refers to.
++
++    Raises:
++        AttributeError: For any other missing attribute.
++    """
++    target = _DEPRECATED_NAMES.get(name)
++    if target is None:
++        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
++    warnings.warn(
++        f"{__name__}.{name} is deprecated; use {target} instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
++    return globals()[target]
 diff --git a/beast2py/__main__.py b/beast2py/__main__.py
 new file mode 100644
 index 0000000..8d00132
@@ -1206,12 +1251,14 @@ index 0000000..8d00132
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/beast2py/api.py b/beast2py/api.py
-index c77cf4c..c1cc769 100644
+index c77cf4c..0c254a6 100644
 --- a/beast2py/api.py
 +++ b/beast2py/api.py
-@@ -35,10 +35,11 @@ from __future__ import annotations
+@@ -34,11 +34,13 @@ Alternatively, use the module-level convenience functions::
+ from __future__ import annotations
  
  import os
++import warnings
  from pathlib import Path
 -from typing import Any, Dict, List, Optional, Tuple, Union
 +from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
@@ -1222,7 +1269,7 @@ index c77cf4c..c1cc769 100644
      BEASTConfig,
      CalibrationMethod,
      CalibrationPoint,
-@@ -55,17 +56,31 @@ from .models import (
+@@ -55,17 +57,31 @@ from .models import (
  )
  from .sequence import SequenceReader
  
@@ -1245,7 +1292,8 @@ index c77cf4c..c1cc769 100644
 +"""
  """Type for configuration input: file path, dict, or BEASTConfig object."""
  
- __all__ = [
+-__all__ = [
++__all__ = [  # noqa: F822  (the deprecated alias is served by __getattr__)
      "Beast2Py",
      "ConfigInput",
      "ConfigError",
@@ -1255,7 +1303,7 @@ index c77cf4c..c1cc769 100644
      "generate_xml",
      "quick_generate",
      "diagnose",
-@@ -81,13 +96,58 @@ __all__ = [
+@@ -81,13 +97,89 @@ __all__ = [
  
  Everything here is a stable import target: ``Beast2Py`` plus the eleven
  module-level functions that mirror the CLI subcommands one for one, the
@@ -1265,19 +1313,24 @@ index c77cf4c..c1cc769 100644
 -both follow this list, so a name missing here is a name that is not public.
 +``ConfigInput`` alias the arguments are typed against, and the exception types
 +a caller needs in order to catch a bad configuration (``ConfigError``) or a
-+Gate 3 outcome that is not a pass (``Beast2GateError`` and its two
-+subclasses). ``from beast2py.api import *`` and the documentation both follow
-+this list, so a name missing here is a name that is not public.
- """
- 
- 
-+class Beast2GateError(RuntimeError):
-+    """Gate 3 (BEAST2 parse + model initialisation) did not pass.
++BEAST2 live validation that did not pass (``Beast2ValidationError`` and its
++``Beast2UnavailableError`` subclass). ``from beast2py.api import *`` and the
++documentation both follow this list, so a name missing here is a name that is
++not public.
++"""
++
++
++class Beast2ValidationError(RuntimeError):
++    """BEAST2's live validation (parse + model initialisation) did not pass.
 +
 +    The CLI distinguishes three outcomes -- passed, rejected, and *not
 +    available* -- with exit codes 0, 1 and 2. The API used to raise a bare
 +    ``RuntimeError`` for both non-pass outcomes, so a caller could only tell
 +    them apart by parsing the message text.
++
++    The class was named ``Beast2GateError``; that spelling is kept as a
++    deprecated alias, so ``except Beast2GateError`` and
++    ``except Beast2ValidationError`` keep catching the same exceptions.
 +
 +    Attributes:
 +        status: ``"failed"`` when BEAST2 rejected the model, ``"unavailable"``
@@ -1287,7 +1340,7 @@ index c77cf4c..c1cc769 100644
 +    status: str = "failed"
 +
 +    def __init__(self, message: str, status: Optional[str] = None):
-+        """Store the message and the gate status.
++        """Store the message and the validation status.
 +
 +        Args:
 +            message: Human-readable explanation.
@@ -1298,8 +1351,8 @@ index c77cf4c..c1cc769 100644
 +            self.status = status
 +
 +
-+class Beast2UnavailableError(Beast2GateError):
-+    """Gate 3 was requested but BEAST2 could not be found.
++class Beast2UnavailableError(Beast2ValidationError):
++    """Validation was requested but BEAST2 could not be found.
 +
 +    Raised instead of silently writing an unvalidated file: a missing checker
 +    is not a verdict about the model. Pass ``allow_unvalidated=True`` to accept
@@ -1309,16 +1362,42 @@ index c77cf4c..c1cc769 100644
 +    status = "unavailable"
 +
 +
-+class Beast2ValidationError(Beast2GateError):
-+    """BEAST2 parsed the model and rejected it."""
++_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
++"""Old public spellings, mapped to the name that replaces them.
 +
-+    status = "failed"
++Resolved through the module-level ``__getattr__`` below rather than bound as a
++plain alias, so importing or referencing the old name emits a
++``DeprecationWarning`` while still returning the very same object.
+ """
+ 
+ 
++def __getattr__(name: str) -> Any:
++    """Resolve a deprecated public spelling (PEP 562).
++
++    Args:
++        name: Attribute looked up on this module.
++
++    Returns:
++        The object the deprecated name refers to.
++
++    Raises:
++        AttributeError: For any other missing attribute.
++    """
++    target = _DEPRECATED_NAMES.get(name)
++    if target is None:
++        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
++    warnings.warn(
++        f"{__name__}.{name} is deprecated; use {target} instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
++    return globals()[target]
 +
 +
  # ============================================================================
  # Helper functions
  # ============================================================================
-@@ -113,7 +173,7 @@ def _resolve_config(
+@@ -113,7 +205,7 @@ def _resolve_config(
      if isinstance(config, BEASTConfig):
          return config
  
@@ -1327,7 +1406,7 @@ index c77cf4c..c1cc769 100644
          parser = ConfigParser(base_dir=base_dir)
          return parser.parse(config)
  
-@@ -163,6 +223,9 @@ class Beast2Py:
+@@ -163,6 +255,9 @@ class Beast2Py:
          config: ConfigInput,
          output: Optional[str] = None,
          force: bool = False,
@@ -1337,7 +1416,7 @@ index c77cf4c..c1cc769 100644
      ) -> str:
          """Generate BEAST2 XML from a configuration.
  
-@@ -172,6 +235,13 @@ class Beast2Py:
+@@ -172,6 +267,13 @@ class Beast2Py:
                  the same validation gates as the CLI and is written only if
                  they all pass.
              force: Overwrite an existing output file (default: refuse).
@@ -1351,7 +1430,7 @@ index c77cf4c..c1cc769 100644
  
          Returns:
              The generated XML string.
-@@ -183,6 +253,9 @@ class Beast2Py:
+@@ -183,6 +285,9 @@ class Beast2Py:
                  failed, or the file exists and ``force`` was not set. Nothing
                  is written in that case: writing first and gating afterwards
                  would leave a file on disk that never passed the checks.
@@ -1361,7 +1440,7 @@ index c77cf4c..c1cc769 100644
  
          Example::
  
-@@ -199,7 +272,28 @@ class Beast2Py:
+@@ -199,7 +304,28 @@ class Beast2Py:
          if output:
              from .main import validate_and_write
  
@@ -1391,7 +1470,7 @@ index c77cf4c..c1cc769 100644
              if status != 0:
                  raise ValueError(
                      f"Validation gates failed for {output}; nothing was written. "
-@@ -227,6 +321,9 @@ class Beast2Py:
+@@ -227,6 +353,9 @@ class Beast2Py:
          name: Optional[str] = None,
          force: bool = False,
          data_type: str = "auto",
@@ -1401,7 +1480,7 @@ index c77cf4c..c1cc769 100644
      ) -> str:
          """Quick generation mode for single-partition analyses.
  
-@@ -252,6 +349,11 @@ class Beast2Py:
+@@ -252,6 +381,11 @@ class Beast2Py:
                  points to quick mode agree on what an undeclared alignment is.
                  Declaring a protein model over nucleotide data (or the reverse)
                  is still caught by the parser's data-type cross-check.
@@ -1413,7 +1492,7 @@ index c77cf4c..c1cc769 100644
  
          Returns:
              The generated XML string.
-@@ -259,6 +361,9 @@ class Beast2Py:
+@@ -259,6 +393,9 @@ class Beast2Py:
          Raises:
              FileNotFoundError: If the alignment file is not found.
              ValueError: If parameters are invalid.
@@ -1423,7 +1502,7 @@ index c77cf4c..c1cc769 100644
  
          Example::
  
-@@ -362,7 +467,27 @@ class Beast2Py:
+@@ -362,7 +499,27 @@ class Beast2Py:
          # success.
          from .main import validate_and_write
  
@@ -1452,7 +1531,7 @@ index c77cf4c..c1cc769 100644
          if status != 0:
              raise ValueError(f"Validation gates failed for {output}; nothing was written.")
  
-@@ -379,7 +504,7 @@ class Beast2Py:
+@@ -379,7 +536,7 @@ class Beast2Py:
          run_sensitivity: bool = True,
          run_visualization: bool = True,
          report_path: Optional[str] = None,
@@ -1461,7 +1540,7 @@ index c77cf4c..c1cc769 100644
          """Run calibration diagnostics on a configuration.
  
          Performs calibration conflict detection, sensitivity analysis,
-@@ -439,7 +564,7 @@ class Beast2Py:
+@@ -439,7 +596,7 @@ class Beast2Py:
      def detect_conflicts(
          self,
          config: ConfigInput,
@@ -1470,7 +1549,7 @@ index c77cf4c..c1cc769 100644
          """Detect calibration conflicts in a configuration.
  
          Args:
-@@ -538,7 +663,7 @@ class Beast2Py:
+@@ -538,7 +695,7 @@ class Beast2Py:
          xml: Union[str, Path],
          beast2_validate: bool = False,
          beast2_path: str = "beast",
@@ -1479,7 +1558,7 @@ index c77cf4c..c1cc769 100644
          """Validate a BEAST2 XML file or string.
  
          Performs structural validation including XML well-formedness,
-@@ -775,7 +900,7 @@ class Beast2Py:
+@@ -775,7 +932,7 @@ class Beast2Py:
  
      def parse_config(
          self,
@@ -1488,7 +1567,7 @@ index c77cf4c..c1cc769 100644
      ) -> BEASTConfig:
          """Parse a YAML configuration file or dictionary.
  
-@@ -828,7 +953,7 @@ class Beast2Py:
+@@ -828,7 +985,7 @@ class Beast2Py:
          format: str = "auto",
          data_type: str = "auto",
          alignment_id: str = "alignment",
@@ -1497,7 +1576,7 @@ index c77cf4c..c1cc769 100644
          """Read a sequence alignment file.
  
          Args:
-@@ -874,6 +999,7 @@ class Beast2Py:
+@@ -874,6 +1031,7 @@ class Beast2Py:
          beast2_validate: bool = False,
          beast2_path: str = "beast",
          force: bool = False,
@@ -1505,7 +1584,7 @@ index c77cf4c..c1cc769 100644
      ) -> Dict[str, Any]:
          """Generate BEAST2 XML with optional diagnostics and reproducibility artifacts.
  
-@@ -889,6 +1015,11 @@ class Beast2Py:
+@@ -889,6 +1047,11 @@ class Beast2Py:
              methods: Whether to generate a LaTeX methods description.
              beast2_validate: Whether to validate with BEAST2 -validate.
              beast2_path: Path to BEAST2 executable.
@@ -1517,7 +1596,7 @@ index c77cf4c..c1cc769 100644
  
          Returns:
              Dictionary with keys:
-@@ -956,20 +1087,42 @@ class Beast2Py:
+@@ -956,20 +1119,42 @@ class Beast2Py:
                  "status": status,
                  "output": output_msg,
              }
@@ -1563,7 +1642,7 @@ index c77cf4c..c1cc769 100644
              raise ValueError(f"Validation gates failed for {output}; nothing was written.")
          results["xml_path"] = output
  
-@@ -1010,6 +1163,9 @@ def generate_xml(
+@@ -1010,6 +1195,9 @@ def generate_xml(
      output: Optional[str] = None,
      base_dir: Optional[str] = None,
      force: bool = False,
@@ -1573,7 +1652,7 @@ index c77cf4c..c1cc769 100644
  ) -> str:
      """Generate BEAST2 XML from a configuration.
  
-@@ -1018,6 +1174,10 @@ def generate_xml(
+@@ -1018,6 +1206,10 @@ def generate_xml(
          output: Optional output file path.
          base_dir: Base directory for resolving relative paths.
          force: Overwrite an existing output file.
@@ -1584,7 +1663,7 @@ index c77cf4c..c1cc769 100644
  
      Returns:
          The generated XML string.
-@@ -1028,7 +1188,14 @@ def generate_xml(
+@@ -1028,7 +1220,14 @@ def generate_xml(
          xml = generate_xml("config.yaml", output="output.xml")
      """
      api = Beast2Py(base_dir=base_dir)
@@ -1600,7 +1679,7 @@ index c77cf4c..c1cc769 100644
  
  
  def quick_generate(
-@@ -1044,6 +1211,9 @@ def quick_generate(
+@@ -1044,6 +1243,9 @@ def quick_generate(
      name: Optional[str] = None,
      force: bool = False,
      data_type: str = "auto",
@@ -1610,7 +1689,7 @@ index c77cf4c..c1cc769 100644
  ) -> str:
      """Quick generation mode for single-partition analyses.
  
-@@ -1061,6 +1231,10 @@ def quick_generate(
+@@ -1061,6 +1263,10 @@ def quick_generate(
          force: Overwrite an existing output file.
          data_type: "nucleotide", "aminoacid", or "auto" (default) to infer it
              from the residues present, as ``beast2py quick --data-type`` does.
@@ -1621,7 +1700,7 @@ index c77cf4c..c1cc769 100644
  
      Returns:
          The generated XML string.
-@@ -1083,6 +1257,9 @@ def quick_generate(
+@@ -1083,6 +1289,9 @@ def quick_generate(
          name=name,
          force=force,
          data_type=data_type,
@@ -1631,7 +1710,7 @@ index c77cf4c..c1cc769 100644
      )
  
  
-@@ -1093,7 +1270,7 @@ def diagnose(
+@@ -1093,7 +1302,7 @@ def diagnose(
      run_visualization: bool = True,
      report_path: Optional[str] = None,
      base_dir: Optional[str] = None,
@@ -1640,7 +1719,7 @@ index c77cf4c..c1cc769 100644
      """Run calibration diagnostics on a configuration.
  
      Args:
-@@ -1121,7 +1298,7 @@ def validate_xml(
+@@ -1121,7 +1330,7 @@ def validate_xml(
      xml: Union[str, Path],
      beast2_validate: bool = False,
      beast2_path: str = "beast",
@@ -1649,7 +1728,7 @@ index c77cf4c..c1cc769 100644
      """Validate a BEAST2 XML file or string.
  
      Args:
-@@ -1221,7 +1398,7 @@ def list_models() -> Dict[str, List[str]]:
+@@ -1221,7 +1430,7 @@ def list_models() -> Dict[str, List[str]]:
  
  
  def parse_config(
@@ -1658,7 +1737,7 @@ index c77cf4c..c1cc769 100644
      base_dir: Optional[str] = None,
  ) -> BEASTConfig:
      """Parse a YAML configuration file or dictionary.
-@@ -1242,7 +1419,7 @@ def read_sequence(
+@@ -1242,7 +1451,7 @@ def read_sequence(
      format: str = "auto",
      data_type: str = "auto",
      alignment_id: str = "alignment",
@@ -2107,11 +2186,14 @@ index 4886db1..49febc1 100644
              )
          if store_every == -1:
 diff --git a/beast2py/diagnostics.py b/beast2py/diagnostics.py
-index 180a56e..1408730 100644
+index 180a56e..143d8ea 100644
 --- a/beast2py/diagnostics.py
 +++ b/beast2py/diagnostics.py
-@@ -14,7 +14,7 @@ import html
+@@ -12,9 +12,10 @@ from __future__ import annotations
+ import copy
+ import html
  import os
++import warnings
  from dataclasses import dataclass, field
  from pathlib import Path
 -from typing import Any, Dict, List, Optional, Set, Tuple
@@ -2119,19 +2201,22 @@ index 180a56e..1408730 100644
  
  import numpy as np
  
-@@ -121,15 +121,16 @@ PRIOR_LAYERS: Tuple[Tuple[str, str], ...] = (
+@@ -120,21 +121,23 @@ PRIOR_LAYERS: Tuple[Tuple[str, str], ...] = (
+ )
  
  
- def gate2_scope_lines() -> List[str]:
+-def gate2_scope_lines() -> List[str]:
 -    """Render the Gate 2 boundary as plain text.
++def semantic_check_scope_lines() -> List[str]:
 +    """Render the semantic-check boundary as plain text.
  
      The CLI, the ``diagnose`` output and the manuals all print this, so the
 -    wording of what a green Gate 2 does not mean cannot drift apart between
 -    them.
 +    wording of what a green check does not mean cannot drift apart between
-+    them. The printed name is "semantic check" rather than "Gate 2": the
-+    number alone told a reader nothing about what had been decided.
++    them. The identifier follows the printed name ("semantic check") rather
++    than the internal stage number, so a reader of the code sees the same words
++    as a reader of the output.
      """
 -    lines = ["Gate 2 can detect (static structure only):"]
 +    lines = ["Semantic check can detect (static structure only):"]
@@ -2141,7 +2226,13 @@ index 180a56e..1408730 100644
      lines += [f"  - {item}" for item in NOT_DETECTABLE_CHECKS]
      return lines
  
-@@ -143,13 +144,13 @@ def gate2_scope_html() -> str:
+ 
+-def gate2_scope_html() -> str:
++def semantic_check_scope_html() -> str:
+     """The same boundary, for the HTML report."""
+     detectable = "".join(f"<li>{html.escape(item)}</li>" for item in DETECTABLE_CHECKS)
+     undetectable = "".join(f"<li>{html.escape(item)}</li>" for item in NOT_DETECTABLE_CHECKS)
+@@ -143,19 +146,47 @@ def gate2_scope_html() -> str:
      )
      return (
          "<h3>What this gate decides, and what it cannot</h3>"
@@ -2157,7 +2248,41 @@ index 180a56e..1408730 100644
          f"out:</b></p><ul>{undetectable}</ul>"
          "<p>Pairs that could not be compared are counted separately as "
          "<code>unchecked</code> and are never reported as passes.</p>"
-@@ -306,7 +307,7 @@ class ConflictDetector:
+     )
+ 
+ 
++def gate2_scope_lines() -> List[str]:
++    """Deprecated alias for :func:`semantic_check_scope_lines`.
++
++    Returns:
++        The same lines the new name returns.
++    """
++    warnings.warn(
++        "gate2_scope_lines() is deprecated; use semantic_check_scope_lines() instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
++    return semantic_check_scope_lines()
++
++
++def gate2_scope_html() -> str:
++    """Deprecated alias for :func:`semantic_check_scope_html`.
++
++    Returns:
++        The same HTML fragment the new name returns.
++    """
++    warnings.warn(
++        "gate2_scope_html() is deprecated; use semantic_check_scope_html() instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
++    return semantic_check_scope_html()
++
++
+ # ============================================================================
+ # Data Classes for Diagnostic Results
+ # ============================================================================
+@@ -306,7 +337,7 @@ class ConflictDetector:
          overlap_threshold: Optional[float] = None,
          relative_threshold: Optional[float] = None,
          settings: Optional[Dict[str, Any]] = None,
@@ -2166,7 +2291,7 @@ index 180a56e..1408730 100644
      ) -> List[PairAssessment]:
          """Assess every calibration pair once.
  
-@@ -341,7 +342,7 @@ class ConflictDetector:
+@@ -341,7 +372,7 @@ class ConflictDetector:
          overlap_threshold: Optional[float] = None,
          relative_threshold: Optional[float] = None,
          settings: Optional[Dict[str, Any]] = None,
@@ -2175,7 +2300,7 @@ index 180a56e..1408730 100644
      ) -> List[Conflict]:
          """Return the flattened list of conflicts from :meth:`assess`."""
          conflicts: List[Conflict] = []
-@@ -876,18 +877,17 @@ class ConflictDetector:
+@@ -876,18 +907,17 @@ class ConflictDetector:
                  )
              ]
  
@@ -2203,7 +2328,7 @@ index 180a56e..1408730 100644
              return [
                  Conflict(
                      conflict_type="temporal",
-@@ -899,9 +899,10 @@ class ConflictDetector:
+@@ -899,9 +929,10 @@ class ConflictDetector:
                          f"support [{bounds_parent[0]:.4f}, {bounds_parent[1]:.4f}] "
                          f"and '{child.name}' (child) has support "
                          f"[{bounds_child[0]:.4f}, {bounds_child[1]:.4f}] "
@@ -2217,7 +2342,7 @@ index 180a56e..1408730 100644
                          f"the child MRCA."
                      ),
                      recommendation=(
-@@ -1357,7 +1358,7 @@ class ReportGenerator:
+@@ -1357,7 +1388,7 @@ class ReportGenerator:
          summaries: List[CalibrationSummary],
          sensitivity_xmls: List[str],
          visualization_file: Optional[str],
@@ -2226,10 +2351,11 @@ index 180a56e..1408730 100644
          assessments: Optional[List[PairAssessment]] = None,
      ) -> str:
          """Generate an HTML diagnostic report.
-@@ -1507,6 +1508,18 @@ class ReportGenerator:
+@@ -1507,7 +1538,19 @@ class ReportGenerator:
              if not n_errors and not n_warnings
              else ""
          )
+-        capability_block = gate2_scope_html()
 +        nothing_to_compare_note = ""
 +        if stats.get("pairs", 0) == 0:
 +            # A green tick on zero comparisons is not a pass: with fewer than
@@ -2242,10 +2368,11 @@ index 180a56e..1408730 100644
 +                "rules need at least 2. No structural conflict was checked, so this "
 +                "section is not a pass; it reports that the gate had no work.</p>"
 +            )
-         capability_block = gate2_scope_html()
++        capability_block = semantic_check_scope_html()
  
          html_content = f"""<!DOCTYPE html>
-@@ -1537,6 +1550,7 @@ class ReportGenerator:
+ <html lang="en">
+@@ -1537,6 +1580,7 @@ class ReportGenerator:
          .stat-label {{ color: #666; font-size: 14px; }}
          .stat-errors {{ color: #e74c3c; }}
          .stat-warnings {{ color: #f39c12; }}
@@ -2253,7 +2380,7 @@ index 180a56e..1408730 100644
          .stat-ok {{ color: #27ae60; }}
      </style>
  </head>
-@@ -1604,6 +1618,7 @@ class ReportGenerator:
+@@ -1604,6 +1648,7 @@ class ReportGenerator:
             {stats.get('not_applicable', 0)} with no applicable structural relation.
             "Checked" means the pair was compared, not that the whole model is correct.</p>
          {pass_note}
@@ -2261,7 +2388,7 @@ index 180a56e..1408730 100644
          {unchecked_note}
          {similarity_note}
          {capability_block}
-@@ -1635,7 +1650,7 @@ class ReportGenerator:
+@@ -1635,7 +1680,7 @@ class ReportGenerator:
  
          Path(output_file).write_text(html_content, encoding="utf-8")
  
@@ -2270,7 +2397,7 @@ index 180a56e..1408730 100644
  
  
  # ============================================================================
-@@ -1649,7 +1664,7 @@ class DiagnosticEngine:
+@@ -1649,7 +1694,7 @@ class DiagnosticEngine:
      @staticmethod
      def run(
          config: BEASTConfig,
@@ -2280,7 +2407,7 @@ index 180a56e..1408730 100644
          run_visualization: bool = True,
      ) -> DiagnosticReport:
 diff --git a/beast2py/main.py b/beast2py/main.py
-index 09eb526..52222f4 100644
+index 09eb526..3ccf509 100644
 --- a/beast2py/main.py
 +++ b/beast2py/main.py
 @@ -3,15 +3,16 @@
@@ -2698,12 +2825,13 @@ index 09eb526..52222f4 100644
      _success("Diagnostics complete!")
      return 0
  
-@@ -506,8 +637,21 @@ def _run_diagnostics(
+@@ -506,9 +637,22 @@ def _run_diagnostics(
      run_visualization: bool,
      report_path: Optional[str] = None,
      verbose: bool = False,
 -) -> None:
 -    """Run the diagnostic workflow and print results."""
+-    from .diagnostics import DiagnosticEngine, ReportGenerator, gate2_scope_lines
 +) -> bool:
 +    """Run the diagnostic workflow and print results.
 +
@@ -2719,9 +2847,10 @@ index 09eb526..52222f4 100644
 +        True when at least one ``severity="error"`` conflict was reported, so
 +        the caller can decide whether that should be its exit code.
 +    """
-     from .diagnostics import DiagnosticEngine, ReportGenerator, gate2_scope_lines
++    from .diagnostics import DiagnosticEngine, ReportGenerator, semantic_check_scope_lines
  
      _info("Running diagnostic engine...")
+     report = DiagnosticEngine.run(
 @@ -559,7 +703,7 @@ def _run_diagnostics(
              f"{len(similarity)} pair(s) have similar specified marginal priors. "
              "This is descriptive only: independent clades may legitimately share "
@@ -2731,6 +2860,15 @@ index 09eb526..52222f4 100644
          )
          for c in similarity:
              print(f"  · [prior_similarity] {c.calibration_a} ↔ {c.calibration_b}")
+@@ -567,7 +711,7 @@ def _run_diagnostics(
+ 
+     # The report is where a reader decides what the green marks mean, so the
+     # gate's boundary is stated in full here, not only in the manual.
+-    for line in gate2_scope_lines():
++    for line in semantic_check_scope_lines():
+         print(line)
+ 
+     # Print sensitivity info
 @@ -597,6 +741,8 @@ def _run_diagnostics(
  
      _verbose(f"Summaries: {len(report.summaries)} calibration points", verbose)
@@ -4280,7 +4418,7 @@ index 34c39ea..9d57c7e 100644
          xml_str = serialize_xml(root, indent=True)
          self._root = root
 diff --git a/docs/architecture_en.md b/docs/architecture_en.md
-index 09eeff0..64c5531 100644
+index 09eeff0..2113e53 100644
 --- a/docs/architecture_en.md
 +++ b/docs/architecture_en.md
 @@ -10,7 +10,7 @@ Beast2Py follows a layered architecture designed for extensibility and maintaina
@@ -4348,7 +4486,7 @@ index 09eeff0..64c5531 100644
 +8. **Descriptive Similarity, Not Redundancy**: Similar marginal priors of independent clades are not a conflict. The prior-similarity report is off by default; when enabled with an explicit threshold it returns severity `info`, no merge recommendation, and no effect on the semantic check. The blocking rules all come from the four structural groups `diagnostics.DETECTABLE_CHECKS` lists: an incompatible or duplicated pair on the same node, a nested pair whose parent prior is wholly younger than its child, monophyly declarations that no rooted tree can satisfy, and the semantically illegal cases (root + originate, tipsonly + originate, an out-of-support or non-finite distribution parameter) — the parser refuses the two `originate` combinations outright, whereas an out-of-support or non-finite parameter is only a warning by default and becomes a parse-time error only when `diagnostics.strict_distributions: true` upgrades it. Within the same-node group only a contradiction is a semantic-check `error` — disjoint 95% intervals stop the run — while a duplicated pair, or two different distributions whose 95% intervals overlap, is a `warning` that leaves the check passing. Distributions with undefined statistics (OneOnX) produce `unchecked` pairs. No similarity threshold ships as a default: `diagnostics.py` deliberately holds no such constant, because none has been calibrated against a reference set, and requesting the report without a threshold is an error rather than a silent fallback
  
 -9. **Gate 2 States Its Own Boundary**: `diagnostics.DETECTABLE_CHECKS`, `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` are the single source for what the static gate decides and what it cannot see (effective-marginal-prior distortion, posterior dominance, MCMC non-convergence, insufficient data). `gate2_scope_lines()` renders the first two for `diagnose`, `gate2_scope_html()` renders them together with `PRIOR_LAYERS` in the HTML report, and `NOT_DETECTABLE_LABELS` is interpolated directly into the Gate 2 notice that `generate` prints, so an output that says "passed" cannot imply more than the code can deliver
-+9. **The Semantic Check States Its Own Boundary**: `diagnostics.DETECTABLE_CHECKS`, `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` are the single source for what the static check decides and what it cannot see (effective-marginal-prior distortion, posterior dominance, MCMC non-convergence, insufficient data). `gate2_scope_lines()` renders the first two for `diagnose`, `gate2_scope_html()` renders them together with `PRIOR_LAYERS` in the HTML report, and `NOT_DETECTABLE_LABELS` is interpolated directly into the semantic-check notice that `generate` prints, so an output that says "passed" cannot imply more than the code can deliver
++9. **The Semantic Check States Its Own Boundary**: `diagnostics.DETECTABLE_CHECKS`, `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` are the single source for what the static check decides and what it cannot see (effective-marginal-prior distortion, posterior dominance, MCMC non-convergence, insufficient data). `semantic_check_scope_lines()` renders the first two for `diagnose`, `semantic_check_scope_html()` renders them together with `PRIOR_LAYERS` in the HTML report, and `NOT_DETECTABLE_LABELS` is interpolated directly into the semantic-check notice that `generate` prints, so an output that says "passed" cannot imply more than the code can deliver
  
 -10. **Self-Contained BEAST2 Gate**: The headless validator lives inside the package (`beast2py/beast2_validate.sh`, `beast2py/tools/`), so a plain `pip install .` ships a working gate 3. The script searches a batch of candidate paths for a JDK 17 or newer (`BEAST2_JAVA_CANDIDATES`, `JAVA_HOME`, `/usr/libexec/java_home`, the Homebrew and system JVM directories, and only then `java` on `PATH`), and honours `BEAST2_JAR`, `BEAST2_SKIP_JAVA_HOME_TOOL`, `BEAST2_SKIP_JDK_PROBES` and `BEAST2_VALIDATE_TRACE`
 +10. **Self-Contained BEAST2 Live Validation**: The headless validator lives inside the package (`beast2py/beast2_validate.sh`, `beast2py/tools/`), so a plain `pip install .` ships a working BEAST2 live validation. The script searches a batch of candidate paths for a JDK 17 or newer (`BEAST2_JAVA_CANDIDATES`, `JAVA_HOME`, `/usr/libexec/java_home`, the Homebrew and system JVM directories, and only then `java` on `PATH`), and honours `BEAST2_JAR`, `BEAST2_SKIP_JAVA_HOME_TOOL`, `BEAST2_SKIP_JDK_PROBES` and `BEAST2_VALIDATE_TRACE`
@@ -4356,7 +4494,7 @@ index 09eeff0..64c5531 100644
  11. **Date-Free Fingerprint**: The analysis identifier is `B2P-{hash12}-{version}` (`reproducibility.py::generate_fingerprint`, the configuration digest), and the XML comment appends a digest over the alignment sequences as `... | Data: {hash16}` (`generate_comment`). The same configuration and the same data therefore produce the same identifier on every machine and on every day; the wall-clock generation time lives only in the JSON sidecar file
  
 diff --git a/docs/architecture_zh.md b/docs/architecture_zh.md
-index c4a2bdd..e46fe5f 100644
+index c4a2bdd..0a92257 100644
 --- a/docs/architecture_zh.md
 +++ b/docs/architecture_zh.md
 @@ -96,21 +96,21 @@ Beast2Py 采用分层架构设计，注重可扩展性和可维护性。系统
@@ -4379,7 +4517,7 @@ index c4a2bdd..e46fe5f 100644
 +8. **描述性相似度而非冗余**：独立支系的相似边缘先验不是冲突。先验相似度报告默认关闭；显式给出阈值时只返回严重度 `info` 的条目，不给出合并建议，也不影响语义检查。会阻断的规则都出自 `diagnostics.DETECTABLE_CHECKS` 列出的四组静态结构性规则：同一节点上的重复或不兼容校准、嵌套配对中父先验整体更年轻、任何有根树都无法满足的单系性声明，以及 `root` + `originate`、`tipsonly` + `originate` 这类语义非法组合与越界/非有限的分布参数——解析器直接拒绝这两种 `originate` 组合，而越界/非有限的分布参数默认只是警告，只有在设 `diagnostics.strict_distributions: true` 升级时才成为解析期错误。在同一节点这一组里，只有真正的矛盾才是语义检查的 `error`——95% 区间互不相交时运行被拦下；而重复配对、或同一节点上 95% 区间相互重叠的两份不同先验只是 `warning`，检查照常通过。没有定义统计量的分布（OneOnX）会产生 `unchecked` 配对。代码里**不存在任何相似度阈值默认值**：`diagnostics.py` 刻意不持有此类常量，因为没有参考集校准过它；请求该报告却不给阈值是错误，而不是静默回退
  
 -9. **闸门 2 自陈能力边界**：`diagnostics.DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`NOT_DETECTABLE_LABELS` 与 `PRIOR_LAYERS` 是“静态闸门判定什么、看不见什么”的唯一来源（看不见的是有效边缘先验扭曲、后验主导、MCMC 不收敛、数据不足）。`gate2_scope_lines()` 为 `diagnose` 渲染前两者，`gate2_scope_html()` 在 HTML 报告中把前两者与 `PRIOR_LAYERS` 一起渲染，而 `NOT_DETECTABLE_LABELS` 被直接拼进 `generate` 打印的闸门 2 提示，因此写着“passed”的输出不可能暗示超出代码实际能交付的范围
-+9. **语义检查自陈能力边界**：`diagnostics.DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`NOT_DETECTABLE_LABELS` 与 `PRIOR_LAYERS` 是“静态检查判定什么、看不见什么”的唯一来源（看不见的是有效边缘先验扭曲、后验主导、MCMC 不收敛、数据不足）。`gate2_scope_lines()` 为 `diagnose` 渲染前两者，`gate2_scope_html()` 在 HTML 报告中把前两者与 `PRIOR_LAYERS` 一起渲染，而 `NOT_DETECTABLE_LABELS` 被直接拼进 `generate` 打印的语义检查提示，因此写着“passed”的输出不可能暗示超出代码实际能交付的范围
++9. **语义检查自陈能力边界**：`diagnostics.DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`NOT_DETECTABLE_LABELS` 与 `PRIOR_LAYERS` 是“静态检查判定什么、看不见什么”的唯一来源（看不见的是有效边缘先验扭曲、后验主导、MCMC 不收敛、数据不足）。`semantic_check_scope_lines()` 为 `diagnose` 渲染前两者，`semantic_check_scope_html()` 在 HTML 报告中把前两者与 `PRIOR_LAYERS` 一起渲染，而 `NOT_DETECTABLE_LABELS` 被直接拼进 `generate` 打印的语义检查提示，因此写着“passed”的输出不可能暗示超出代码实际能交付的范围
  
 -10. **自包含的 BEAST2 闸门**：无头验证器位于包内（`beast2py/beast2_validate.sh`、`beast2py/tools/`），因此即便是最简的 `pip install .` 也自带可用的闸门 3。脚本按一批候选路径搜索 JDK 17 或更新版本（`BEAST2_JAVA_CANDIDATES`、`JAVA_HOME`、`/usr/libexec/java_home`、Homebrew 与系统 JVM 目录，最后才是 `PATH` 上的 `java`），并支持 `BEAST2_JAR`、`BEAST2_SKIP_JAVA_HOME_TOOL`、`BEAST2_SKIP_JDK_PROBES` 与 `BEAST2_VALIDATE_TRACE`
 +10. **自包含的 BEAST2 实机验证**：无头验证器位于包内（`beast2py/beast2_validate.sh`、`beast2py/tools/`），因此即便是最简的 `pip install .` 也自带可用的实机验证。脚本按一批候选路径搜索 JDK 17 或更新版本（`BEAST2_JAVA_CANDIDATES`、`JAVA_HOME`、`/usr/libexec/java_home`、Homebrew 与系统 JVM 目录，最后才是 `PATH` 上的 `java`），并支持 `BEAST2_JAR`、`BEAST2_SKIP_JAVA_HOME_TOOL`、`BEAST2_SKIP_JDK_PROBES` 与 `BEAST2_VALIDATE_TRACE`
@@ -4739,7 +4877,7 @@ index 140c7d6..ba9eff5 100644
  ## 4. 多分区分析
  
 diff --git a/docs/user_manual_en.md b/docs/user_manual_en.md
-index 535969a..f8d37ea 100644
+index 535969a..d22bfab 100644
 --- a/docs/user_manual_en.md
 +++ b/docs/user_manual_en.md
 @@ -1,6 +1,6 @@
@@ -5307,7 +5445,7 @@ index 535969a..f8d37ea 100644
  parser behaviour described in 16.2, not from this environment.
  
 -The test suite comprises **559** collected tests: **538** unit, semantic and release-integrity
-+The test suite comprises **725** collected tests: **704** unit, semantic and release-integrity
++The test suite comprises **734** collected tests: **713** unit, semantic and release-integrity
  tests and **21** BEAST2 integration tests. The integration tests generate XML from all 19 example
  configurations plus the `quick` path and the committed `output_basic.xml`, and check each with the
  real BEAST 2.7.7 parser and model initialisation. When BEAST2 or JDK 17 is absent, those tests
@@ -5337,6 +5475,15 @@ index 535969a..f8d37ea 100644
 +**`store_every` counts generations, not logged samples.** BEAST2's `MCMC` tests `(sampleNr + 1) % storeEvery == 0` (`MCMC.java:490`), where `sampleNr` counts generations; the loggers' `log_every` is a separate setting. `store_every` is therefore the number of *generations* between `.xml.state` checkpoints, that is, how many resume points an interrupted run has. The default **scales with the chain length**, `max(1, chain_length // 10)`: `1,000,000` for a 10,000,000-generation chain, `100,000` for a 1,000,000 one. Every run thus gets roughly ten checkpoints instead of only the last. An explicit `-1` is still legal but disables checkpointing, and the validator then warns `storeEvery='-1' ... cannot be resumed`.
  
  **The generator deliberately keeps `mcmc.seed` out of the XML.** BEAST2's `MCMC` has no `seed` *input*, so writing one makes the model unparseable (`has no input with name seed`). The RNG seed is a command-line argument (`beast -seed N`). Beast2Py keeps `mcmc.seed` in the configuration for the CLI and the launcher to consume. Logger file names may still carry the `$(seed)` macro, which BEAST2 expands at run time (see [Section 18](#18-logger-configuration)).
+ 
+@@ -2607,7 +2632,7 @@ configuration. A file whose root is a mapping instead of a list is rejected in t
+ 
+ **`Calibration taxon not found in any alignment`**
+ 
+-Check that the taxon names in the calibrations match the sequence headers exactly. A FASTA header takes the first word after `>` as the taxon name, and the match is case-sensitive.
++Check that the taxon names in the calibrations match the sequence headers exactly. A FASTA header takes the first word after `>` as the taxon name, and the match is case-sensitive. When a header carries a description (`>taxonA mitochondrial sequence`), the reader keeps `taxonA`, warns that the header was truncated to its first word, and names the original header, because the logs and trees will use the shortened name.
+ 
+ **`Partition ID not matching alignment`**
  
 @@ -2648,7 +2673,7 @@ The parent clade is calibrated younger than the child clade. Check the distribut
  
@@ -5432,7 +5579,7 @@ index 535969a..f8d37ea 100644
  
  `mrca_prior`, `calibrated_yule`
 diff --git a/docs/user_manual_zh.md b/docs/user_manual_zh.md
-index ba487e7..4fa0b69 100644
+index ba487e7..69f5c8c 100644
 --- a/docs/user_manual_zh.md
 +++ b/docs/user_manual_zh.md
 @@ -1,6 +1,6 @@
@@ -5825,7 +5972,7 @@ index ba487e7..4fa0b69 100644
 +全部 **19** 个示例配置文件都通过了对其运行过的每一项检查：配置检查（解析期的溯源与字符校验）、结构检查、语义检查（校准冲突检测）与 BEAST2 实机验证（BEAST2 `parseFile` 与 `initAndValidate` 检查）。BEAST2 实机验证使用无头模式下的原生 BEAST2 **v2.7.7** 解析器，无需 JavaFX。其中两份依赖附加包的文件——`config_bd_skyline.yaml` 与 `config_nested_sampling.yaml`——已对照项目本地 BEAST home（`tools/beast_home/.beast/2.7/`）下安装的附加包核实，即 **BDSKY 1.5.1**、**NS 1.2.2** 与 **MODEL_SELECTION 1.6.2**。NS 自己的 `version.xml` 把 MODEL_SELECTION 声明为依赖，而它当时确实装着；至于它缺失时实机验证依然会过，那是 16.2 所述解析器行为的推论，而不是这个环境给出的证据。
  
 -测试套件共收集 **559** 个测试：**538** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了闸门 3；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
-+测试套件共收集 **725** 个测试：**704** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
++测试套件共收集 **734** 个测试：**713** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
  
  ---
  
@@ -5846,6 +5993,15 @@ index ba487e7..4fa0b69 100644
 +**`store_every` 计量的是代数，不是已记录的样本数。** BEAST2 的 `MCMC` 判断 `(sampleNr + 1) % storeEvery == 0`（`MCMC.java:490`），其中 `sampleNr` 计的是代数；日志器的 `log_every` 是另一项设置。因此 `store_every` 是两个 `.xml.state` 检查点之间*经历的代数*，也就是中断后可续算的位置个数。默认值**随链长伸缩**，即 `max(1, chain_length // 10)`：链长 1,000 万时为 `1,000,000`，100 万时为 `100,000`。这样任何一次运行都能得到大约十个检查点，而不是只有最末的一个。显式写 `-1` 仍然合法，但会关闭检查点，此时验证器给出 `storeEvery='-1' ... cannot be resumed` 警告。
  
  **生成器刻意不把 `mcmc.seed` 写进 XML。** BEAST2 的 `MCMC` 没有 `seed` *输入*，写出一个会让模型无法解析（`has no input with name seed`）。随机数种子是命令行参数（`beast -seed N`）。Beast2Py 把 `mcmc.seed` 保留在配置里，供 CLI 与启动器消费。日志文件名中仍可携带 `$(seed)` 宏，由 BEAST2 在运行时展开（见[第 18 节](#18-日志器配置)）。
+ 
+@@ -2246,7 +2254,7 @@ evaluated.
+ 
+ **`Calibration taxon not found in any alignment`**
+ 
+-检查校准中的分类单元名称是否与序列头完全匹配。FASTA 序列头取 `>` 之后的第一个词作为分类单元名，且大小写敏感。
++检查校准中的分类单元名称是否与序列头完全匹配。FASTA 序列头取 `>` 之后的第一个词作为分类单元名，且大小写敏感。若序列头带描述（如 `>taxonA mitochondrial sequence`），读取器只保留 `taxonA`，并警告该序列头已被截断为第一个词、同时给出原始序列头——因为日志与树将使用截短后的名字。
+ 
+ **`Partition ID not matching alignment`**
  
 @@ -2287,7 +2295,7 @@ java -cp launcher.jar beast.util.PackageManager -add NS
  
@@ -6286,10 +6442,10 @@ index f2c71da..ce621fd 100644
  python_files = ["test_*.py"]
 diff --git a/tests/test_api.py b/tests/test_api.py
 new file mode 100644
-index 0000000..0e835d6
+index 0000000..a5ff60c
 --- /dev/null
 +++ b/tests/test_api.py
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,259 @@
 +"""Contract tests for the public API surface in :mod:`beast2py.api`.
 +
 +``api.py`` is the entry point the README recommends, and it had no dedicated
@@ -6475,8 +6631,31 @@ index 0000000..0e835d6
 +        assert set(alignment.taxa_names) == {s.taxon for s in alignment.sequences}
 +
 +    def test_public_names_are_exported(self):
-+        for name in api_module.__all__:
-+            assert hasattr(api_module, name), name
++        # ``__all__`` keeps the deprecated ``Beast2GateError`` spelling; resolving
++        # it necessarily warns, which is the point of the alias and not a failure
++        # of this completeness check.
++        import warnings
++
++        with warnings.catch_warnings():
++            warnings.simplefilter("ignore", DeprecationWarning)
++            for name in api_module.__all__:
++                assert hasattr(api_module, name), name
++
++    def test_the_old_exception_name_is_a_deprecated_alias(self):
++        """``Beast2GateError`` still resolves to the very same class."""
++        import beast2py
++
++        with pytest.warns(DeprecationWarning, match="Beast2GateError is deprecated"):
++            from_api = api_module.Beast2GateError
++        assert from_api is Beast2ValidationError
++        with pytest.warns(DeprecationWarning, match="Beast2GateError is deprecated"):
++            from_root = beast2py.Beast2GateError
++        assert from_root is Beast2ValidationError
++
++        # The replacement keeps the status contract the CLI switches on.
++        assert Beast2ValidationError("x").status == "failed"
++        assert Beast2UnavailableError("x").status == "unavailable"
++        assert issubclass(Beast2UnavailableError, Beast2ValidationError)
 +
 +
 +class TestGateExceptions:
@@ -6528,10 +6707,10 @@ index 0000000..0e835d6
 +            )
 diff --git a/tests/test_audit_20261215_fixes.py b/tests/test_audit_20261215_fixes.py
 new file mode 100644
-index 0000000..a756003
+index 0000000..fad9bc3
 --- /dev/null
 +++ b/tests/test_audit_20261215_fixes.py
-@@ -0,0 +1,1100 @@
+@@ -0,0 +1,1233 @@
 +"""Regression tests for the 2026-12-15 audit's code-side findings.
 +
 +Each test names the finding it guards (``AUD-0NN``) so a reader can go from a
@@ -6543,9 +6722,11 @@ index 0000000..a756003
 +
 +from __future__ import annotations
 +
++import math
 +import os
 +import subprocess
 +import sys
++import warnings
 +import xml.etree.ElementTree as ET
 +from pathlib import Path
 +
@@ -7632,6 +7813,137 @@ index 0000000..a756003
 +        success, output, status = self._status(tmp_path, "sleep 30\n", timeout=0.5)
 +        assert (success, status) == (False, "unavailable"), output
 +        assert "timed out" in output.lower()
++
++
++# ---------------------------------------------------------------------------
++# AUD-043: warnings that no test guarded.
++# ---------------------------------------------------------------------------
++
++
++class TestNonFiniteParameterWarning:
++    """A non-finite calibration parameter is warned about, never kept silently.
++
++    ``lognormal.M`` is deliberately exempt from the range checks in
++    ``_validate_distribution`` (it is a log-scale mean, so every finite real is
++    admissible), which makes the finiteness guard in
++    ``_validate_calibration_distribution_usage`` the only line of defence on
++    that path. BEAST2 itself accepts ``inf``/``nan`` and only fails -- or
++    samples an improper density -- after the run has started.
++    """
++
++    @staticmethod
++    def _path(tmp_path: Path, value: str, *, strict: bool = False) -> Path:
++        """Write a one-calibration config whose prior has a non-finite ``M``.
++
++        Args:
++            tmp_path: Temporary directory.
++            value: YAML spelling of the value (``.inf``, ``-.inf``, ``.nan``).
++            strict: Whether to enable ``diagnostics.strict_distributions``.
++
++        Returns:
++            The configuration path.
++        """
++        text = TEST_CONFIG_ONE_CAL.replace(
++            '      type: "normal"\n      parameters: {mean: 10.0, sigma: 1.0}',
++            f'      type: "lognormal"\n      parameters: {{M: {value}, S: 1.0}}',
++        )
++        assert 'type: "lognormal"' in text, "the fixture no longer matches the swap"
++        if strict:
++            text += "diagnostics:\n  strict_distributions: true\n"
++        return _write_config(tmp_path, text)
++
++    @pytest.mark.parametrize(
++        ("value", "shown", "check"),
++        [
++            (".inf", "inf", math.isinf),
++            ("-.inf", "-inf", math.isinf),
++            (".nan", "nan", math.isnan),
++        ],
++    )
++    def test_a_non_finite_parameter_warns_and_is_named(self, tmp_path, value, shown, check):
++        """The message names the calibration, the parameter and the value."""
++        path = self._path(tmp_path, value)
++        with pytest.warns(UserWarning, match="is not finite") as record:
++            config = ConfigParser().parse(path)
++        messages = [str(item.message) for item in record]
++        hit = [m for m in messages if "is not finite" in m]
++        assert len(hit) == 1, messages
++        message = hit[0]
++        assert "Calibration 'rootCal'" in message
++        assert f"lognormal.M = {shown}" in message
++        assert "sample an improper density" in message
++        # Warned, not sanitised: the value is still what the author wrote, so a
++        # reader of the warning can fix the config rather than debug a default.
++        distribution = config.calibrations[0].distribution
++        assert distribution is not None
++        assert check(distribution.parameters["M"])
++
++    def test_a_finite_parameter_stays_silent(self, tmp_path):
++        """The guard must not fire on ordinary numbers (the trigger condition)."""
++        path = self._path(tmp_path, "2.0")
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            ConfigParser().parse(path)
++        assert [str(w.message) for w in caught if "is not finite" in str(w.message)] == []
++
++    def test_strict_distributions_turns_the_warning_into_an_error(self, tmp_path):
++        """``strict_distributions`` is the documented escalation of this warning."""
++        path = self._path(tmp_path, ".inf", strict=True)
++        with pytest.raises(ConfigError, match="lognormal.M = inf is not finite"):
++            ConfigParser().parse(path)
++
++
++class TestFastaHeaderTruncationWarning:
++    """A header description is dropped from the taxon name, with a warning.
++
++    BEAST2 resolves taxa by name and a name with spaces cannot be written into
++    Newick unquoted, so Biopython (and the fallback parser) keep only the first
++    word. The shortening is silent by nature, which is exactly why it has to be
++    reported: the logs and trees will use names that do not appear in the file.
++    """
++
++    HEADERED = (
++        ">taxonA mitochondrial sequence\n"
++        "ACGTACGTACGTACGTTTTGCAAGGCATCGATCGGG\n"
++        ">taxonB nuclear sequence\n"
++        "ACGTACGTACGTAAGTTTTGCAAGGCATCGATCGGA\n"
++    )
++
++    def test_described_headers_warn_and_the_names_are_the_first_word(self, tmp_path):
++        from beast2py.sequence import SequenceReader
++
++        fasta = tmp_path / "described.fasta"
++        fasta.write_text(self.HEADERED, encoding="utf-8")
++        with pytest.warns(UserWarning, match=r"FASTA header\(s\) carry a description") as record:
++            alignment = SequenceReader.read(fasta, data_type="nucleotide")
++        messages = [str(item.message) for item in record]
++        hit = [m for m in messages if "FASTA header(s) carry a description" in m]
++        assert len(hit) == 1, messages
++        message = hit[0]
++        assert message.startswith("2 FASTA header(s)")
++        assert "truncated to their first word" in message
++        assert "'taxonA' (from 'taxonA mitochondrial sequence')" in message
++        assert "Logs and trees will use the shortened names." in message
++        # The warning is about a real shortening: the taxon names are the first
++        # word, not the full header the file carries.
++        assert [seq.taxon for seq in alignment.sequences] == ["taxonA", "taxonB"]
++
++    def test_a_bare_header_does_not_warn(self, tmp_path):
++        """The trigger condition: no description, no warning."""
++        from beast2py.sequence import SequenceReader
++
++        fasta = tmp_path / "bare.fasta"
++        fasta.write_text(TEST_FASTA, encoding="utf-8")
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            alignment = SequenceReader.read(fasta, data_type="nucleotide")
++        assert [str(w.message) for w in caught if "FASTA header" in str(w.message)] == []
++        assert [seq.taxon for seq in alignment.sequences] == [
++            "taxonA",
++            "taxonB",
++            "taxonC",
++            "taxonD",
++        ]
 diff --git a/tests/test_beast2_validation.py b/tests/test_beast2_validation.py
 index cf90601..5d0896c 100644
 --- a/tests/test_beast2_validation.py
@@ -8137,19 +8449,61 @@ index 159ef54..070a7d5 100644
  
  class TestToolVersionDefault:
 diff --git a/tests/test_gate2_boundary.py b/tests/test_gate2_boundary.py
-index 0da9c52..9f7660f 100644
+index 0da9c52..2fe39e9 100644
 --- a/tests/test_gate2_boundary.py
 +++ b/tests/test_gate2_boundary.py
-@@ -65,7 +65,7 @@ class TestRendering:
+@@ -20,8 +20,8 @@ from beast2py.diagnostics import (
+     NOT_DETECTABLE_CHECKS,
+     NOT_DETECTABLE_LABELS,
+     PRIOR_LAYERS,
+-    gate2_scope_html,
+-    gate2_scope_lines,
++    semantic_check_scope_html,
++    semantic_check_scope_lines,
+ )
+ 
+ REPO_ROOT = Path(__file__).resolve().parents[1]
+@@ -63,9 +63,9 @@ class TestBoundaryLists:
+ 
+ class TestRendering:
      def test_text_rendering_lists_both_halves(self):
-         lines = gate2_scope_lines()
+-        lines = gate2_scope_lines()
++        lines = semantic_check_scope_lines()
          text = "\n".join(lines)
 -        assert "Gate 2 can detect" in text
 +        assert "Semantic check can detect" in text
          assert "cannot detect" in text
          for item in DETECTABLE_CHECKS:
              assert item in text
-@@ -97,8 +97,9 @@ class TestOutputsCarryTheBoundary:
+@@ -73,12 +73,26 @@ class TestRendering:
+             assert item in text
+ 
+     def test_html_rendering_escapes_and_includes_the_layers(self):
+-        html = gate2_scope_html()
++        html = semantic_check_scope_html()
+         for name, gloss in PRIOR_LAYERS:
+             assert name in html
+         assert "<li>" in html
+         assert "<script" not in html
+ 
++    def test_the_old_function_names_still_work_but_warn(self):
++        """The pre-rename spellings stay importable aliases (deprecated)."""
++        with pytest.warns(
++            DeprecationWarning, match=r"gate2_scope_lines\(\) is deprecated"
++        ) as lines:
++            old_lines = diagnostics.gate2_scope_lines()
++        assert old_lines == semantic_check_scope_lines()
++        assert "semantic_check_scope_lines() instead" in str(lines[0].message)
++
++        with pytest.warns(DeprecationWarning, match=r"gate2_scope_html\(\) is deprecated") as html:
++            old_html = diagnostics.gate2_scope_html()
++        assert old_html == semantic_check_scope_html()
++        assert "semantic_check_scope_html() instead" in str(html[0].message)
++
+ 
+ class TestOutputsCarryTheBoundary:
+     @pytest.fixture
+@@ -97,8 +111,9 @@ class TestOutputsCarryTheBoundary:
  
          out = tmp_path / "gen.xml"
          assert main(["generate", "-c", str(config_with_calibrations), "-o", str(out)]) == 0
@@ -8161,7 +8515,7 @@ index 0da9c52..9f7660f 100644
          assert "It cannot rule out:" in printed
          for label in NOT_DETECTABLE_LABELS:
              assert label in printed
-@@ -110,9 +111,10 @@ class TestOutputsCarryTheBoundary:
+@@ -110,9 +125,10 @@ class TestOutputsCarryTheBoundary:
  
          report = tmp_path / "report.html"
          ret = main(["diagnose", "-c", str(config_with_calibrations), "--report", str(report)])
@@ -8174,6 +8528,15 @@ index 0da9c52..9f7660f 100644
          for item in NOT_DETECTABLE_CHECKS:
              assert item in printed
          html = report.read_text(encoding="utf-8")
+@@ -123,7 +139,7 @@ class TestOutputsCarryTheBoundary:
+     def test_the_boundary_lists_survive_html_escaping(self):
+         # The items contain "95%" and "MCMC"; escaping must not mangle them into
+         # something a reader cannot search for in the report.
+-        html = gate2_scope_html()
++        html = semantic_check_scope_html()
+         assert "MCMC non-convergence" in html
+ 
+ 
 diff --git a/tests/test_model.py b/tests/test_model.py
 index 237562a..375f0b8 100644
 --- a/tests/test_model.py
@@ -8240,7 +8603,7 @@ index 237562a..375f0b8 100644
  
  
 diff --git a/tests/test_release_integrity.py b/tests/test_release_integrity.py
-index a31aaf0..4bfc717 100644
+index a31aaf0..6aa3f12 100644
 --- a/tests/test_release_integrity.py
 +++ b/tests/test_release_integrity.py
 @@ -227,7 +227,7 @@ class TestCommentIntegrity:
@@ -8280,6 +8643,24 @@ index a31aaf0..4bfc717 100644
          for cmd in self._commands(rel):
              name = cmd.split()[1]
              assert name in choices, "%s documents unknown command: %s" % (rel, cmd)
+@@ -937,10 +938,16 @@ class TestPublicSurface:
+             assert name in beast2py.__all__, "%s is importable but not declared public" % name
+ 
+     def test_both_public_surfaces_are_declared_and_honest(self):
++        import warnings
++
+         import beast2py.api as api
+ 
+         for mod in (beast2py, api):
+-            promised = [n for n in mod.__all__ if not hasattr(mod, n)]
++            # The deprecated ``Beast2GateError`` spelling is still promised and
++            # still resolves, but resolving it warns by design.
++            with warnings.catch_warnings():
++                warnings.simplefilter("ignore", DeprecationWarning)
++                promised = [n for n in mod.__all__ if not hasattr(mod, n)]
+             assert not promised, "%s.__all__ promises %s that the module lacks" % (
+                 mod.__name__,
+                 promised,
 diff --git a/tests/test_reproducibility.py b/tests/test_reproducibility.py
 index 5cce747..ba7eef5 100644
 --- a/tests/test_reproducibility.py

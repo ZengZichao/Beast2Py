@@ -1,143 +1,112 @@
 ================================================================================
 Beast2Py 最终独立验收 - 关键命令输出日志 (final-test-log.txt)
-生成时间: 2026-12-15 20:38:39 CST
-工作树: /tmp/b2p-final/both  (base 9c537d1 + code patch + docs patch)
+生成: 2026-12-16 00:25:14 CST  | base 9c537d1 | 验收树 /tmp/b2p-v2/both (code+docs)
 ================================================================================
-
 ### 环境
 python: Python 3.13.5
-platform: Linux 6.18.5 x86_64
 black: black, 26.10.1 (compiled: yes) Python (CPython) 3.13.5 
-flake8: 7.4.1 (mccabe: 0.7.0, pycodestyle: 2.15.0, pyflakes: 4.0.3) CPython 3.13.5 on Linux 
+flake8: 7.4.1 (mccabe: 0.7.0, pycodestyle: 2.15.0, pyflakes: 4.0.3) CPython 3.13.5 on
+Linux
 mypy: mypy 2.4.1 (compiled: yes)
 pytest: pytest 9.2.0
-beast2: v2.7.7
 java: openjdk version "17.0.21.1" 2026-11-17
-note: sandbox mirror lacks pinned dev versions; installed exact pins from pypi.org
+beast2: v2.7.7
+note: 沙箱镜像缺 5/6 钉版，已从 pypi.org 安装精确钉版
 
-### 补丁应用兼容性 (fresh clones @ 9c537d1)
--- codeonly: changed=36 untracked=3
--- docsonly: changed=21 untracked=0
--- both: changed=57 untracked=3
--- revorder: changed=57 untracked=3
-code patch alone: apply OK / reverse-check OK
-docs patch alone: apply OK / reverse-check OK
-code->docs stacked: apply OK / reverse-check OK
-docs->code stacked: apply OK
-file overlap code vs docs: 0
+### 补丁兼容 (fresh clones @ 9c537d1)
+codeonly: entries=36 untracked=3
+docsonly: entries=21 untracked=0
+both: entries=57 untracked=3
+revorder: entries=57 untracked=3
+code alone: apply OK / reverse-check OK; docs alone: apply OK / reverse-check OK
+code->docs stacked: check+apply OK / reverse docs OK; docs->code: check+apply OK
+file overlap: 0; binary hunks: 1 (launcher.jar)
 
-### 静态门禁: black --check .
-All done! ✨ 🍰 ✨
+### 静态门禁
+-- black --check .
 43 files would be left unchanged.
-exit=0
-
-### 静态门禁: flake8 beast2py tests
-exit=0  (no output = clean)
-
-### 静态门禁: mypy (files=beast2py,tests; check_untyped_defs)
+-- flake8 beast2py tests
+exit=0 (无输出=clean)
+-- mypy
 Success: no issues found in 42 source files
-exit=0
 
-### pytest 全量 (无 BEAST2; -rs 显示跳过原因)
-........................................................................ [ 89%]
-........................................................................ [ 99%]
-.....                                                                    [100%]
+### pytest 全量 (无 BEAST2)
+..............                                                           [100%]
 =========================== short test summary info ============================
 SKIPPED [19] tests/test_beast2_validation.py:160: BEAST2 integration check unavailable: needs beast2_validate.sh, the BEAST.base jar and JDK 17+ (java detected: none)
 SKIPPED [1] tests/test_beast2_validation.py:188: BEAST2 integration check unavailable: needs beast2_validate.sh, the BEAST.base jar and JDK 17+ (java detected: none)
 SKIPPED [1] tests/test_beast2_validation.py:197: BEAST2 integration check unavailable: needs beast2_validate.sh, the BEAST.base jar and JDK 17+ (java detected: none)
 SKIPPED [1] tests/test_disclosed_regressions.py:418: shallow clone: release tags were not fetched, so 'fixed_in' cannot be checked here; CI fetches the full history (fetch-depth: 0) and enforces it
 SKIPPED [1] tests/test_review_a_fixes.py:918: snakemake is not installed in this environment
-702 passed, 23 skipped in 19.48s
-exit=0
+711 passed, 23 skipped in 18.77s
 
-### 覆盖率门禁: pytest --cov-branch --cov-fail-under=79
-beast2py/api.py                 300     69    100     31    72%
+### 收集数 / 新增测试文件
+collected: 734 tests collected in 0.33s
+test_api: 39 tests collected in 0.13s
+test_audit: 70 tests collected in 0.14s
+
+### 覆盖率门禁 (--cov-branch --cov-fail-under=79)
+beast2py/api.py                 307     69    102     30    72%
 beast2py/main.py                674    126    194     41    79%
-beast2py/sequence.py            190     48     82     12    73%
-TOTAL                          5269    753   2194    404    82%
-Required test coverage of 79% reached. Total coverage: 82.49%
-702 passed, 23 skipped in 25.62s
-exit=0
+beast2py/sequence.py            190     45     82     11    74%
+TOTAL                          5293    746   2198    401    83%
+Required test coverage of 79% reached. Total coverage: 82.71%
 
-### 打包: python -m build (wheel + sdist)
-adding 'beast2py-0.2.1.dist-info/top_level.txt'
-adding 'beast2py-0.2.1.dist-info/RECORD'
-removing build/bdist.linux-x86_64/wheel
-Successfully built beast2py-0.2.1.tar.gz and beast2py-0.2.1-py3-none-any.whl
-exit=0
+### 打包 + twine + release integrity
+build exit=0 (Successfully built beast2py-0.2.1.tar.gz and beast2py-0.2.1-py3-none-any.whl)
 beast2py-0.2.1-py3-none-any.whl
 beast2py-0.2.1.tar.gz
-
-### twine check dist/*
 Checking dist/beast2py-0.2.1-py3-none-any.whl: PASSED
 Checking dist/beast2py-0.2.1.tar.gz: PASSED
-exit=0
+59 passed in 6.24s
 
-### release integrity
-...........................................................              [100%]
-59 passed in 6.75s
-exit=0
-
-### BEAST2 实机: beast2_validate.sh examples/output_basic.xml
+### JDK17 + BEAST2 2.7.7
+-- beast2_validate.sh examples/output_basic.xml
 VALID: examples/output_basic.xml
-Loading package BEAST.base v2.7.7 BEAST.app v2.7.7     
-exit=0
-
-### BEAST2 集成用例
-....s....s...........                                                    [100%]
+-- test_beast2_validation.py
 =========================== short test summary info ============================
 SKIPPED [1] tests/test_beast2_validation.py:168: add-on package required by config_bd_skyline.yaml not found
 SKIPPED [1] tests/test_beast2_validation.py:168: add-on package required by config_nested_sampling.yaml not found
-19 passed, 2 skipped in 12.55s
-exit=0
-
-### pytest 全量 (JDK17+BEAST2 2.7.7 可用)
-........................................................................ [ 99%]
-.....                                                                    [100%]
+19 passed, 2 skipped in 11.59s
+-- FULL with BEAST2
+..............                                                           [100%]
 =========================== short test summary info ============================
 SKIPPED [1] tests/test_beast2_validation.py:168: add-on package required by config_bd_skyline.yaml not found
 SKIPPED [1] tests/test_beast2_validation.py:168: add-on package required by config_nested_sampling.yaml not found
 SKIPPED [1] tests/test_disclosed_regressions.py:418: shallow clone: release tags were not fetched, so 'fixed_in' cannot be checked here; CI fetches the full history (fetch-depth: 0) and enforces it
 SKIPPED [1] tests/test_review_a_fixes.py:918: snakemake is not installed in this environment
-721 passed, 4 skipped in 31.29s
-exit=0
+730 passed, 4 skipped in 29.18s
 
-### 31 全历史模拟 (去掉 shallow + 合成 v0.1.1/v0.1.2/v0.2.0 标签; 证明 skip 仅为浅克隆, 非过度跳过)
-.......................                                                  [100%]
-23 passed in 3.43s
+### 重点条目 003 / 043
+-- 003 TestSharedTaxonSpace:
+1 passed, 733 deselected in 0.53s
+-- 043 新增告警守卫 (5+2):
+7 passed in 0.27s
+   (变异验证: 删除两处 warnings.warn 后 -> 4 failed DID NOT WARN；见报告 §五)
 
-### 术语扫描: README*/docs/examples/CONTRIBUTING/CITATION/.zenodo 中 gate|tier (排除 beautier/babette/delegates)
-tier 命中数: 0
-gate 命中数(非 beautier): 10
-ALL gate hits are: Beast2GateError / ci-gate / gate2_scope_lines / gate2_scope_html (real identifiers)
-CHANGELOG [Unreleased] gate|tier 命中: 1
+### 异常/别名兼容
+Beast2GateError is Beast2ValidationError: True | warns: True
+Unavailable<:Validation: True | Validation<:RuntimeError: True
+ConfigError is ValueError: True
+gate2_scope_lines()==semantic: True | warns: True
+star import both names: True
 
-================================================================================
-### 行为抽查 (实测)
-================================================================================
--- python -m beast2py --version: Beast2Py v0.2.1 (exit 0)
--- 无子命令: exit=2 stdout=0B stderr=1646B
--- 19 示例 generate+structural validate: 全部 gen=0 val=0 (19/19)
--- 19 示例 BEAST2 live: 17 VALID; 2 需 add-on (bdsky/nested-sampling) 未安装, 非产品缺陷
--- generate -v: stdout=0B (0) ; 日志全在 stderr=1011B
--- generate --diagnose 产物:
-   diagnostics/calibration_distributions.png
-   diagnostics/sensitivity/sensitivity_manifest.tsv
-   diagnostics/report.html
--- fingerprint: B2P-683694fabe0b-0.2.1 | keys= 10
-   两次运行 config_hash/full_hash/data_hash/tool_version 完全一致; 仅 generation_time 变 (设计如此)
--- diagnose 默认退出码 (存在 error 冲突) = 0 ; --fail-on-conflict = 1 ; generate (冲突) = 1 ; 缺输出 = 2
--- CalibratedYule 拒绝场景 (均 exit 1, 不写文件):
-   004 tipsonly / 006 多校准+stem / 007 monophyletic:false / 008 零校准 / 009 tip_dates 非法 trait
--- 002 判据: 父[20,30]/子[5,7] -> exit 0 (合法); 父[5,7]/子[20,30] -> exit 1 (真不可能)
--- 022 三态: 单校准 -> '[INFO] Semantic check: nothing to compare ... not a pass'
--- 001 stem 校准: CalibrationPoint parentOf="true" + BEAST2 live VALID; 全部生成 XML 无 forParent
--- 010 UCLN: UCRelaxedClockModel meanInRealSpace="true", M estimate="false", 无 normalize
--- 005/021 RLC: RandomLocalClockModel, clock.rate idref->stateNode(estimate=true), log operator; UCE mean estimate=false
--- 013 storeEvery: 显式 10000 保留; 默认 (chain=10,000,000) -> 1,000,000 (=chain//10)
--- 051 相对 spec: 生成 XML 中 'spec="parameter.*"' 命中数 = 0 (全部全限定)
+### 行为抽查
+-- 19 示例 generate+structural: pass=19 fail=0 (已实测)
+-- 19 示例 BEAST2 live: valid=17 addon_required=2 fail=0
+Beast2Py v0.2.1
+no-arg exit=2 stdout=0B stderr=1646B
+generate -v exit=0 stdout=0B stderr=1004B
+fingerprint: B2P-683694fabe0b-0.2.1 | keys: 10 | hash stable: True
+exit codes: diagnose(default)=0 / --fail-on-conflict=1 / generate(conflict)=1 / generate(no output)=2
+CalibratedYule 004/006/007/008 -> exit 1 且不写文件; 002 合法嵌套=0 / 真不可能=1
+generate --diagnose -> report.html OK
+
+### 术语扫描 (README*/docs/examples/CONTRIBUTING/CITATION/.zenodo)
+tier(非 beautier)=0
+gate(非 beautier/delegates)=8  (=6 ci-gate + 2 deprecated Beast2GateError; 正文黑话 0)
+CHANGELOG [Unreleased] gate|tier(非 beautier)=0
 
 ### 合并补丁 final/beast2py-all-fixes.patch
--- 应用: fresh base 9c537d1, git apply --binary OK, 57 entries, 1 binary hunk (launcher.jar)
--- 重建树与 both 逐文件内容一致 (diff -r 仅 '.mypy_cache' 差异)
+files=57 binary=1; fresh base apply --check OK; apply OK entries=57; diff -r vs 验收树 = 0 行
+sha256=d64572ce86e281fa22f4627aa9821158cba59346d2ac1858169d24c507e7fb57
