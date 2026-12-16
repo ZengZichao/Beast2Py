@@ -1118,14 +1118,16 @@ class TestUnavailableIsNotSilent:
         shutil.copy(Path(root) / "examples" / "primates.fasta", tmp_path / "aln.fasta")
         args = ["-c", str(config), "-o", str(out), "--beast2-validate"]
         proc = self._run(args, env, out)
+        # Log lines go to stderr (they must not share stdout with the data),
+        # so both streams are read here.
         assert proc.returncode == 2, proc.stdout + proc.stderr
-        assert "unavailable" in proc.stdout.lower()
+        assert "unavailable" in (proc.stdout + proc.stderr).lower()
         assert not out.exists(), "an unvalidated XML was written anyway"
 
         proc = self._run(args + ["--allow-unvalidated"], env, out)
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert out.exists(), "--allow-unvalidated must still write the file"
-        assert "unavailable" in proc.stdout.lower()
+        assert "unavailable" in (proc.stdout + proc.stderr).lower()
 
 
 class TestGammaParameterisation:

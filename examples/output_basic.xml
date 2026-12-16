@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <beast version="2.0" namespace="beast.base.evolution.alignment:beast.base.evolution.speciation:beast.pkgmgmt:beast.base.core:beast.base.inference:beast.base.evolution.tree.coalescent:beast.base.evolution.tree:beast.base.evolution.likelihood:beast.base.inference.distribution:beast.base.evolution.operator:beast.base.inference.operator:beast.base.evolution.sitemodel:beast.base.evolution.substitutionmodel:beast.base.evolution.branchratemodel:beast.base.inference.parameter:beast.base.math:beast.base.util">
+    <!-- Default priors supplied by Beast2Py (weakly informative; see the Prior distributions named <id>.prior): alignment.freqParameter, alignment.gammaShape, birthRate -->
     <!-- Analysis Fingerprint: B2P-683694fabe0b-0.2.1 | Data: 72a8314e0bde0640 -->
     <data id="alignment" dataType="nucleotide">
         <sequence taxon="Tarsius_syrichta">ATCATACTTCCTTGCAAAAAATGATACAGTAGCGGATATCGGTCTACTTGGAGGACGCGTTTAAACCCCGCCTTAGGCGTGTTGTTTTAAGTAAATCGGTATTCAACAGGTGGTCGTATGCCTGGGGAGCGCCATCATGAGTGGTTAAAGCCCGGTCGGTTCTTTTATAGCTATCCATGCAGGGTTCGGCCGGCACGACATCTGACATTTACCCAATATACTTACAGGCCGTCCTAACTCTCCAGCTTCCCTTCGTGTGAGAAGCCACTTGTTCTCGCTAATGTCGGCGCACAACGCCCGTTAAAGTCCATTCCCTAATTTCGAATCTTTTCCTGTTCGCGCCTTCCTAAGGGCTCCTAATGTTATTGGACCTTTGATACTCATCATTTTAAGTAACGGAGTATGTCCTTATCATACCGTCTATCGAGAATGAGGGTCACAGGAGCTCGTATAAGTTGAGGTAATGACCCATACGACTTGTATTCTTTAGGCACGTGCACCGGACCTGGTGGGTGGATATATTCTAGTGCCATATCACGACTGTACGGATTGCCCGCACTCTACCTTGGGATTCGTTTCGAACTACCAGAAGTAAACGCATCGAAGCGAGTGGAAGAACGCCCGGAATCCGTCGGTAGGACCTGACCTTGTGGCTACTGTGCACTCCGGCTTTGAAGCCTCATGTGAATGTTCAAGTAGACACAGCCCCTGCGCCCGCCAATAGCGCAGCAGGAAAGTTGGAGCGCAGTCGTTTCTCGGTACAACTTGCCTGTGTGTCTTTCCCGCAGTGAACGGGACTCCAATGGGCCAGTAAATTCCATTGCCGCACCACAAAGTATGATCCTAAAAGATGCTAAAACTTATAATATCCAGCTTTCTCGGGCAATTGGTCCATAAA</sequence>
@@ -74,7 +75,7 @@
         </distribution>
     </distribution>
     <run id="mcmc" spec="MCMC" chainLength="10000000" preBurnin="0" storeEvery="10000">
-        <init spec="beast.base.evolution.tree.coalescent.RandomTree" id="randomTree" initial="@tree" taxa="@alignment" rootHeight="7.8">
+        <init spec="beast.base.evolution.tree.coalescent.RandomTree" id="randomTree" initial="@tree" taxa="@alignment" rootHeight="7.233">
             <populationModel spec="ConstantPopulation">
                 <parameter name="popSize" value="1"/>
             </populationModel>

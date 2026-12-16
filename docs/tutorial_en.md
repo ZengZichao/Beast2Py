@@ -14,7 +14,7 @@ pip install -e .
 ```
 
 Without installing, every command below runs from the repository root as
-`python3 -m beast2py.main <subcommand>` — the same entry point.
+`python -m beast2py <subcommand>` — the same entry point.
 
 ## 2. Basic Usage: Single Partition Analysis
 
@@ -83,11 +83,9 @@ output:
 Two defaults are worth noting.
 
 - This example omits `mcmc.store_every`. The generator derives it from the chain length as
-  `max(1, chain_length // 10000)` (`1000` for this 10,000,000-generation chain), so one run
-  gets about ten `.xml.state` checkpoints instead of only the last one. Note that this
-  interval counts *logged samples*, not generations, and the default trace logger logs every
-  1000 samples: the count of ten is what that pairing gives. Ask for `log_every: 1` instead
-  and the same `store_every` of 1000 yields about 10,000 checkpoints.
+  `max(1, chain_length // 10)` (`1,000,000` for this 10,000,000-generation chain), so one run
+  gets about ten `.xml.state` checkpoints instead of only the last one. The interval counts
+  *generations*, not logged samples: the loggers' `log_every` is a separate setting.
 - The generator inlines a parameter written `estimate: false` into the element that uses it,
   so that parameter does not enter `<state>`, does not receive an operator, and does not
   appear in the trace.
@@ -98,14 +96,14 @@ Two defaults are worth noting.
 beast2py generate --config config.yaml --output output.xml
 ```
 
-`generate` runs four numbered checks before it writes anything: the parse-time Gate 0 (the
+`generate` runs four checks before it writes anything: the config check (the
 calibration provenance rules and the alignment character validation, raised while the YAML and
-FASTA are read), then the three generation gates -- Beast2Py's structural and
-semantic checks, calibration conflict detection, and, with `--beast2-validate`, the BEAST2
+FASTA are read), then the three XML checks -- the structural and
+semantic checks (calibration conflict detection), and, with `--beast2-validate`, the BEAST2
 parser calling `initAndValidate()` on every object. It writes the file only after every check
 that ran has passed, and any failure exits non-zero. Without `--force`, `generate` does not
 overwrite an existing `output.xml`. Add `--diagnose`, `--fingerprint` and `--methods` to
-produce the report and the reproducibility artifacts in the same call.
+write `diagnostics/report.html` and the reproducibility artifacts in the same call.
 
 ### Step 4: Run calibration diagnostics
 
@@ -126,15 +124,29 @@ no `seed` input, so writing one makes the model unparseable):
 beast -overwrite -seed 1 output.xml
 ```
 
-BEAST2 writes an `output.xml.state` checkpoint once every `store_every` logged samples, which
-is what makes an interrupted run resumable. With the defaults above (`store_every` is 1000,
-and the trace logger logs every 1000 samples), a 10,000,000-generation chain gets about ten
+BEAST2 writes an `output.xml.state` checkpoint once every `store_every` generations, which
+is what makes an interrupted run resumable. With the default above (`store_every` is 1,000,000,
+ten percent of the 10,000,000 generations), that chain gets about ten
 checkpoints. Pass `mcmc.store_every: -1` to switch checkpointing off; the validator then
 warns that the chain cannot be resumed.
 
 ## 3. Quick Mode
 
-For simple single-partition analyses, use the `quick` command:
+For simple single-partition analyses, use the `quick` command. It needs one extra input file
+next to the alignment: a calibration-only YAML. Create it first and save it as
+`calibrations.yaml` in the same directory you run the command from — the parser resolves it
+relative to your working directory, and a missing file is a config-check error, not a warning:
+
+```yaml
+- name: "humanChimpMRCA"
+  taxa: ["human", "chimp"]
+  monophyletic: true
+  distribution:
+    type: "normal"
+    parameters: {mean: 6.0, sigma: 0.5}
+```
+
+Now run the command:
 
 ```bash
 beast2py quick \
@@ -154,20 +166,9 @@ refusal rather than mix two analyses under one file.
 `quick` also accepts `--data-type auto|nucleotide|aminoacid` (default `auto`, which infers
 the sequence type from the residues present, so an amino-acid alignment works here too),
 `--gamma-categories N` (default 0, meaning no Gamma), `--pre-burnin N`, `--name NAME`,
-`--force` and `-v/--verbose`. It runs Gate 0 and Gates 1/3 and 2/3 the same way as
-`generate`; `quick` has no `--beast2-validate` flag, so Gate 3 never runs there. The same
+`--force` and `-v/--verbose`. It runs the config, structural and semantic checks the same way as
+`generate`; `quick` has no `--beast2-validate` flag, so BEAST2 live validation never runs there. The same
 `store_every` default applies.
-
-The calibrations YAML file:
-
-```yaml
-- name: "humanChimpMRCA"
-  taxa: ["human", "chimp"]
-  monophyletic: true
-  distribution:
-    type: "normal"
-    parameters: {mean: 6.0, sigma: 0.5}
-```
 
 ## 4. Multi-Partition Analysis
 
@@ -289,7 +290,7 @@ beast2py validate --xml output.xml --beast2
 
 `--beast2` runs the headless BEAST2 parser. It parses the file *and* calls
 `initAndValidate()` on every object, so the check is about whether the model can be
-initialised, not merely whether it is well-formed. This is the same code path as Gate 3 of
+initialised, not merely whether it is well-formed. This is the same code path as BEAST2 live validation in
 `generate` (`--beast2-validate`), and it needs BEAST2 plus a **JDK 17 or newer**.
 
 The bundled `beast2_validate.sh` (shipped inside the package, with only a thin wrapper at

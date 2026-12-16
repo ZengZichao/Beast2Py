@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Union
 
 import pytest
 
@@ -42,14 +43,14 @@ def _find_beast_base_jar():
     return jars[-1] if jars else None
 
 
-def _validate_with_beast2(xml_path: str) -> tuple:
+def _validate_with_beast2(xml_path: Union[str, Path]) -> tuple:
     """Run BEAST2 validation on an XML file.
 
     Returns:
         Tuple of (success: bool, output: str).
     """
     result = subprocess.run(
-        ["bash", str(VALIDATE_SCRIPT), xml_path],
+        ["bash", str(VALIDATE_SCRIPT), str(xml_path)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -57,7 +58,7 @@ def _validate_with_beast2(xml_path: str) -> tuple:
     return result.returncode == 0, result.stdout + result.stderr
 
 
-def _generate_xml_from_config(config_path: str, output_path: str):
+def _generate_xml_from_config(config_path: Union[str, Path], output_path: Path):
     """Generate XML from a config file.
 
     Args:

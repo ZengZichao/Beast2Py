@@ -2,12 +2,12 @@
 
 **A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics.**
 
-English | [中文文档](README_zh.md)
+English | [中文文档](https://github.com/ZengZichao/Beast2Py/blob/main/README_zh.md)
 
 [![CI](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/beast2py)](https://pypi.org/project/beast2py/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23088756.svg)](https://doi.org/10.5281/zenodo.23088756)
-[![License: MIT AND LGPL-2.1-only](https://img.shields.io/badge/License-MIT%20AND%20LGPL--2.1--only-yellow.svg)](LICENSE)
+[![License: MIT AND LGPL-2.1-only](https://img.shields.io/badge/License-MIT%20AND%20LGPL--2.1--only-yellow.svg)](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--6553--970X-a6ce39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-6553-970X)
 [![BEAST2 2.7.x](https://img.shields.io/badge/BEAST2-2.7.x-orange.svg)](https://www.beast2.org/)
@@ -29,11 +29,13 @@ Beast2Py is a Python framework for **standardizing, validating, and diagnosing n
 | **Calibration provenance metadata** | Each calibration point records fossil source, reference DOI, and calibration type (`hard`/`soft` bound) |
 | **Reproducibility framework** | YAML configuration versioning + analysis fingerprint + LaTeX methods description + Snakemake/Nextflow workflow template generation |
 
-### Three-Tier Feature Set
+### Feature scope
 
-- **Tier 1 (beautier parity):** All features supported by the R package beautier
-- **Tier 2 (beautier unsupported):** all 13 entries of beautier's "Missing features/unsupported" list, counted down to the second level (the list has 10 top-level bullets; the *Clock models* bullet contributes its 2 sub-items and the *Tree priors* bullet its 3, so 8 + 2 + 3 = 13): distribution offset, two or more DNA alignments, two or more site/clock/tree models, two or more MRCA priors, shared site/clock/tree models, amino-acid alignments, hyper parameters, relaxed exponential clock, random local clock, Calibrated Yule, coalescent EBSP, Birth Death Skyline Serial, and initialization. Beyond those 13, Beast2Py also adds SYM, TIM and TVM nucleotide models
-- **Tier 3 (unique integration):** seven diagnostic and reproducibility capabilities uniquely integrated at the configuration stage. A few of these exist in isolated form elsewhere (e.g., BEAUti2 v2.7+ ships an interactive methods-section viewer and a prior-distribution preview, and `beast -sampleFromPrior` runs prior-only sampling on any existing XML), but no other tool offers them as a single, scriptable, configuration-stage workflow
+The feature set is easiest to read in three groups:
+
+- **Parity with beautier:** every feature the R package beautier supports
+- **Capabilities beautier lacks:** all 13 entries of beautier's "Missing features/unsupported" list, counted down to the second level (the list has 10 top-level bullets; the *Clock models* bullet contributes its 2 sub-items and the *Tree priors* bullet its 3, so 8 + 2 + 3 = 13): distribution offset, two or more DNA alignments, two or more site/clock/tree models, two or more MRCA priors, shared site/clock/tree models, amino-acid alignments, hyper parameters, relaxed exponential clock, random local clock, Calibrated Yule, coalescent EBSP, Birth Death Skyline Serial, and initialization. Beyond those 13, Beast2Py also adds SYM, TIM and TVM nucleotide models
+- **Integrated diagnostics and reproducibility:** seven diagnostic and reproducibility capabilities integrated at the configuration stage. A few of these exist in isolated form elsewhere (e.g., BEAUti2 v2.7+ ships an interactive methods-section viewer and a prior-distribution preview, and `beast -sampleFromPrior` runs prior-only sampling on any existing XML), but no other tool offers them as a single, scriptable, configuration-stage workflow
 
 ## Supported Features
 
@@ -57,7 +59,7 @@ Beast2Py is a Python framework for **standardizing, validating, and diagnosing n
 
 - Python 3.10 or higher
 - BEAST2 2.7.x. The generated XML targets the BEAST 2.7 `beast.base.*` namespace. Continuous integration validates against a **2.7.7** runtime on which a best-effort step upgrades the `BEAST.base` package to **2.7.8**; if that upgrade fails the job logs a warning and continues on 2.7.7, so a green run does not prove which version was in use (see [Validation](#validation)). Other 2.7.x releases are expected to work but have not been tested. BEAST 2.7.x class files require **JDK 17 or newer**
-- JDK 17 or newer, only for the optional BEAST2 validation gate (`--beast2-validate` / `validate --beast2`); everything else is pure Python
+- JDK 17 or newer, only for the optional BEAST2 live validation (`--beast2-validate` / `validate --beast2`); everything else is pure Python
 
 ### Install from PyPI
 
@@ -88,10 +90,10 @@ defusedxml >= 0.7
 
 ### CLI Usage
 
-Every command below has been run from a clone of the repository root. After
-installing — `pip install beast2py` from PyPI, or `pip install -e .` from a
+Every command in the first block below has been run from a clone of the repository
+root. After installing — `pip install beast2py` from PyPI, or `pip install -e .` from a
 clone — they are available as `beast2py …`; without installing, replace
-`beast2py` with `python3 -m beast2py.main` (identical behaviour).
+`beast2py` with `python -m beast2py` (identical behaviour).
 
 ```bash
 # Generate BEAST2 XML from a YAML configuration
@@ -99,9 +101,6 @@ beast2py generate --config examples/config_basic.yaml --output output_basic.xml 
 
 # Run calibration diagnostics (conflict detection + sensitivity + visualization)
 beast2py diagnose --config examples/config_basic.yaml --report report.html --sensitivity --visualize
-
-# Read prior-only BEAST2 runs back: median, 95% HPD, ESS, leave-one-out shift
-beast2py prior-summary --trace full.log --reference loo.log --column treeHeight
 
 # Quick mode for a simple single-partition analysis
 beast2py quick \
@@ -114,7 +113,7 @@ beast2py quick \
     --name quick_analysis \
     --output output_quick.xml
 
-# Validate generated XML (Gate 1, structural checks; add --beast2 for Gate 3, the BEAST2 check)
+# Validate generated XML (structural check; add --beast2 for BEAST2 live validation)
 beast2py validate --xml examples/output_basic.xml
 
 # Generate LaTeX methods description
@@ -130,9 +129,22 @@ beast2py pipeline --config examples/config_basic.yaml --type snakemake --output-
 beast2py list-models
 ```
 
+Reading prior-only runs back is the one command that needs input you have to
+produce first, because the repository ships no BEAST2 log files:
+
+```bash
+# 1. Run the prior-only XMLs that `diagnose --sensitivity` wrote, or any XML
+beast -sampleFromPrior output_basic.xml
+# 2. Summarise the logs: median, 95% HPD, ESS, leave-one-out shift
+beast2py prior-summary --trace full.log --reference loo.log --column treeHeight
+```
+
 `generate` and `quick` refuse to overwrite an existing `--output` unless `--force`
-is given, and they write nothing unless every validation gate that ran has passed
-(see [Validation](#validation)).
+is given, and they write nothing unless every check that ran has passed
+(see [Validation](#validation)). Commands print progress and diagnostics on
+standard error and data on standard output, so `beast2py methods > methods.tex`
+captures LaTeX only; colour is used only when standard error is a terminal and
+`NO_COLOR`/`CLICOLOR=0` are unset.
 
 ### API Usage
 
@@ -143,7 +155,7 @@ from beast2py.api import Beast2Py
 b2p = Beast2Py()
 
 # Generate XML from a YAML config file. When `output` is given, the same
-# validation gates as the CLI run first, and the file is written only if they
+# checks as the CLI run first, and the file is written only if they
 # pass; an existing file is refused unless force=True.
 xml_str = b2p.generate_xml("examples/config_basic.yaml", output="output_basic.xml")
 
@@ -169,18 +181,25 @@ print(models["substitution_models"])
 ```
 
 `generate_xml()`, `quick_generate()` and the all-in-one `generate()` all take
-`force=False`; a failed gate raises `ValueError` and leaves the output untouched.
+`force=False`; a failed structural or semantic check raises `ValueError` and
+leaves the output untouched. When BEAST2 live validation was requested and
+BEAST2 cannot be reached, the call raises `Beast2UnavailableError`; when BEAST2
+rejects the model it raises `Beast2ValidationError`. `Beast2UnavailableError`
+is a subclass of `Beast2ValidationError`, which derives from `RuntimeError`, so
+`except Beast2ValidationError` covers both and `except ValueError` keeps meaning
+"a Beast2Py check refused this file". The former base-class name
+`Beast2GateError` remains as a deprecated alias that warns when it is used.
 
 ## Documentation
 
 Comprehensive documentation is available in the `docs/` directory:
 
-- **[User Manual](docs/user_manual_en.md)** — Complete handbook covering installation, the CLI/API, the configuration reference, diagnostics, and troubleshooting
-- **[Architecture Guide](docs/architecture_en.md)** — Detailed description of the layered architecture and module design
-- **[Tutorial](docs/tutorial_en.md)** — Step-by-step tutorial with example configurations
-- **[Calibration Guide](docs/calibration_guide_en.md)** — Guide to specifying calibration priors with provenance metadata
-- **[XML Format Guide](docs/xml_format_en.md)** — Description of the generated BEAST2 XML format
-- **[Capability Coverage Matrix](docs/capability_coverage.md)** — Row-by-row Gate 3 evidence for the 36 declared model capabilities (English only)
+- **[User Manual](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_en.md)** — Complete handbook covering installation, the CLI/API, the configuration reference, diagnostics, and troubleshooting
+- **[Architecture Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/architecture_en.md)** — Detailed description of the layered architecture and module design
+- **[Tutorial](https://github.com/ZengZichao/Beast2Py/blob/main/docs/tutorial_en.md)** — Step-by-step tutorial with example configurations
+- **[Calibration Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/calibration_guide_en.md)** — Guide to specifying calibration priors with provenance metadata
+- **[XML Format Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/xml_format_en.md)** — Description of the generated BEAST2 XML format
+- **[Capability Coverage Matrix](https://github.com/ZengZichao/Beast2Py/blob/main/docs/capability_coverage.md)** — Row-by-row BEAST2 live-validation evidence for the 36 declared model capabilities (English only)
 
 Each manual also carries a **strict validation** section listing every input the parser now rejects and the error message it produces.
 
@@ -225,7 +244,7 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
 
 - `beast2py/` — Source code of the Beast2Py Python package (CLI, API, configuration parsing, XML generation, diagnostics, reproducibility, and validation modules)
 - `examples/` — 19 example configurations, example alignments (FASTA), and example output artifacts
-- `tests/` — Test suite (624 collected tests: 603 unit, semantic and release-integrity tests + 21 BEAST2 integration tests)
+- `tests/` — Test suite (734 collected tests: 713 unit, semantic and release-integrity tests + 21 BEAST2 integration tests)
 - `beast2py/tools/` — Headless BEAST2 validation helper bundled *inside* the package (`Beast2Validator.java` source plus the precompiled `classes/` and `launcher.jar`), shipped as `package-data` by `pyproject.toml`; the repository root keeps only a thin `beast2_validate.sh` wrapper
 - `docs/` — User manual, architecture guide, tutorial, calibration guide, and XML format guide (Chinese and English), plus the capability coverage matrix (English only)
 - `beast2_validate.sh` — Launcher script for headless BEAST2 validation (needs `BEAST.base.jar` and JDK 17 or newer; it auto-detects `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`, or set `BEAST2_JAR`)
@@ -239,40 +258,50 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
 
 ## Validation
 
-`generate` and `quick` run four numbered checks in sequence: Gate 0 on the input, then the
-three generation gates that judge the assembled XML. If any check that ran reports a
-failure, the command exits non-zero and **writes no output file**. An existing output file
-needs `--force`, otherwise it is refused, and the CLI warns when a sibling
-`.fingerprint.json` / `.methods.tex` would be left stale. The checks are:
+`generate` and `quick` run four checks in sequence: a configuration check on the input, then
+the three checks that judge the assembled XML. If any check that ran reports a failure, the
+command exits non-zero and **writes no output file**. An existing output file needs `--force`,
+otherwise it is refused, and the CLI warns when a sibling `.fingerprint.json` /
+`.methods.tex` would be left stale. The checks are:
 
-0. **Parse-time validation of the input (Gate 0)** — the calibration provenance rules and the
-   alignment character validation raised while the YAML and FASTA are read. It runs before an
-   XML string exists, which is why the printed gate denominators stay "/3" and why the label
-   reads `Gate 0 (parse-time, before the 3 generation gates)`. A failure here exits 1 with a
-   `Configuration error` line and never reaches the generation gates.
-1. **Structural checks (Gate 1)** — XML well-formedness and required elements, id/idref consistency,
+1. **Config check** — the calibration provenance rules and the alignment character validation
+   raised while the YAML and FASTA are read. It runs before an XML string exists. A failure
+   here prints `[ERROR] Config check failed: Configuration error: …`, exits 1, and never
+   reaches the other checks.
+2. **Structural check** — XML well-formedness and required elements, id/idref consistency,
    duplicate IDs, initial values inside their bounds, sequence sanity; plus confirmation
    that every estimated parameter carries a `Prior`. The operator invariants — an operator
    for every estimated state node, and none touching a fixed parameter — are enforced one
-   step earlier, by the writer that builds the XML
-2. **Calibration conflict detection (Gate 2)** — temporal consistency between nested
-   clades (root calibrations included), same-node contradictions and intersecting non-nested monophyly conflicts; a pair that cannot be ordered from clade containment — a crown-calibrated parent against a stem-calibrated child — is reported as the status value `unchecked`, not as a pass; prior similarity is descriptive and off by default
-3. **BEAST2 check (Gate 3, optional, `--beast2-validate`)** — the headless BEAST2 `XMLParser` calls
-   `initAndValidate()` on every object after parsing, so what is checked is whether the
-   model can **complete initialisation**, not merely whether it parses
+   step earlier, by the writer that builds the XML.
+3. **Semantic check** — temporal consistency between nested clades (root calibrations
+   included), same-node contradictions and intersecting non-nested monophyly conflicts; a
+   pair that cannot be ordered from clade containment — a crown-calibrated parent against a
+   stem-calibrated child — is reported as the status value `unchecked`, not as a pass; prior
+   similarity is descriptive and off by default. When there is nothing to compare (fewer
+   than two calibration points), the line says `nothing to compare` rather than `passed`.
+4. **BEAST2 live validation** (optional, `--beast2-validate`) — the headless BEAST2
+   `XMLParser` calls `initAndValidate()` on every object after parsing, so what is checked is
+   whether the model can **complete initialisation**, not merely whether it parses.
+
+Each check prints the question it answered (`Config check`, `Structural check`, `Semantic
+check`, `BEAST2 live validation`) instead of a number, so a green line cannot be mistaken for
+a different check. `diagnose` reports the same conflict detector and exits 0 even when the
+report contains an error; pass `--fail-on-conflict` to make an error-severity conflict exit 1.
+The full command-by-command exit-code table is in the
+[manual](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_en.md#appendix-a-exit-codes-and-verdicts).
 
 **What validation does not prove:** none of the four checks can tell you whether
 the model answers your biological question. A model that BEAST2 happily
 initialises may still be the wrong model.
 
-**Gate 2's boundary, stated as a list.** Gate 2 reads the YAML, so it decides
-things about the *specified marginal priors* and the taxon sets they attach to —
+**The semantic check's boundary, stated as a list.** The semantic check reads the YAML, so
+it decides things about the *specified marginal priors* and the taxon sets they attach to —
 nothing else. It detects: an incompatible or duplicated pair of calibrations on
 the same node; a nested pair whose parent prior is wholly younger than its child
 prior; a set of monophyly declarations no rooted tree can satisfy; and a
 semantically illegal combination (root + originate, tipsonly + originate, an
 out-of-support or non-finite distribution parameter). It cannot detect, and a
-passing Gate 2 therefore does not rule out:
+passing semantic check therefore does not rule out:
 
 1. **distortion of the effective marginal prior** — the tree prior, the
    topological constraints and the remaining calibrations can truncate or reshape
@@ -291,47 +320,48 @@ visible only from a prior-only run; a *joint effective prior* is the simultaneou
 distribution of two or more node ages, which needs joint samples rather than a
 pile of per-column marginals; a *posterior* is what the likelihood produces, and
 Beast2Py produces no estimate of it. Items 1–4 are printed by `generate`, `quick`
-and `diagnose` alongside the green Gate 2 line and appear in the HTML report, so
+and `diagnose` alongside the green semantic-check line and appear in the HTML report, so
 the boundary cannot be read out of the output by editing the prose elsewhere.
 
-Gate 3 only runs where BEAST2 and JDK 17 are installed. If you ask for
+BEAST2 live validation only runs where BEAST2 and JDK 17 are installed. If you ask for
 `--beast2-validate` and BEAST2 cannot be found, generation stops with exit code 2 and
 writes nothing, so a CI job that reads only the exit code never treats "BEAST2 missing" as
 a pass. `--allow-unvalidated` restores the write-anyway behaviour, in which case the XML
-must not be described as BEAST2-verified. The standalone `validate --beast2` now refuses the
-same way — exit code 2, with `Level 2/2 not run (Gate 3, …)` — and accepts the same
-`--allow-unvalidated` opt-in, so one missing runtime is never green in one command and red in
-the other. `validate` keeps its own two-level vocabulary and prints the mapping: Level 1/2 is
-Gate 1 (structural) and Level 2/2 is Gate 3 (BEAST2 parse + model initialisation).
+must not be described as BEAST2-verified. The standalone `validate --beast2` refuses the
+same way — exit code 2, with `Level 2/2 not run (BEAST2 live validation): …` — and accepts
+the same `--allow-unvalidated` opt-in, so one missing runtime is never green in one command
+and red in the other. `validate` keeps its own two-level vocabulary and prints the mapping:
+Level 1/2 is the structural check and Level 2/2 is BEAST2 live validation.
 
-Gate 3 also does not police add-on package dependencies. `XMLParser` resolves and loads the classes a
+BEAST2 live validation also does not police add-on package dependencies. `XMLParser` resolves and loads the classes a
 file names and never consults an installed add-on's `version.xml`, so an XML that references
 `nestedsampling.gss.NS` is resolved, loaded and initialised even when the `MODEL_SELECTION` package that NS
 declares as a dependency is absent. That is a property of the parser rather than of any one
 environment: the project-local runtime these results were verified on — BEAST 2.7.7 with its
 bundled OpenJDK 17.0.3, `BDSKY` 1.5.1, `NS` 1.2.2 and `MODEL_SELECTION` 1.6.2, all under `tools/` —
 does have `MODEL_SELECTION` installed, while CI fetches it best-effort and may therefore lack it.
-A green Gate 3 therefore does not show the add-on set is complete; install
+A green BEAST2 live validation therefore does not show the add-on set is complete; install
 `MODEL_SELECTION` before running a nested-sampling analysis.
 
-Continuous integration validates gate 3 against a BEAST2 **2.7.7** runtime on which a best-effort step
+Continuous integration runs BEAST2 live validation against a BEAST2 **2.7.7** runtime on which a best-effort step
 upgrades the `BEAST.base` package to **2.7.8**. If the package download fails, the job logs a warning and
-continues on 2.7.7, so a green Gate 3 does not prove which version ran. What has actually been verified is the BEAST 2.7.7 /
+continues on 2.7.7, so a green run does not prove which version ran. What has actually been verified is the BEAST 2.7.7 /
 2.7.8 band; other 2.7.x releases are untested. The `integration` job prints the version it
 resolved, so the exact combination is visible in the run log rather than assumed.
 
-The test suite comprises 624 collected tests (603 unit/semantic/release-integrity + 21 BEAST2
+The test suite comprises 734 collected tests (713 unit/semantic/release-integrity + 21 BEAST2
 integration). The integration tests generate XML from all 19 example
 configurations plus the `quick` path and the committed `output_basic.xml`, and
 check each with the real BEAST2 parser and model initialisation. When the
-BEAST2 jars or JDK 17 are missing, those tests simply skip instead of failing. Two of those cases additionally require the `BDSKY` and `NS` add-ons, and the CI workflow treats a failed `beast -get` of either — or of the `MODEL_SELECTION` dependency it also fetches best-effort — as a warning rather than an error, so those two cases can skip on a green run. A passing CI badge therefore does not by itself show that `config_bd_skyline.yaml` and `config_nested_sampling.yaml` cleared Gate 3; run `pytest tests -rs` to see which integration cases actually executed and which skipped.
+BEAST2 jars or JDK 17 are missing, those tests simply skip instead of failing. Two of those cases additionally require the `BDSKY` and `NS` add-ons, and the CI workflow treats a failed `beast -get` of either — or of the `MODEL_SELECTION` dependency it also fetches best-effort — as a warning rather than an error, so those two cases can skip on a green run. A passing CI badge therefore does not by itself show that `config_bd_skyline.yaml` and `config_nested_sampling.yaml` cleared BEAST2 live validation; run `pytest tests -rs` to see which integration cases actually executed and which skipped.
 
 ## Reproducibility
 
 Beast2Py generates the following reproducibility artifacts:
 
-- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-683694fabe0b-0.2.1`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does
+- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-683694fabe0b-0.2.1`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does. `beast2py fingerprint -o` writes ten keys; `generate --fingerprint` adds an eleventh, `xml_digest`, because only that path also assembles the XML
 - **Data digest** — besides the identifier, the XML comment carries a separate digest: 16 hex characters over the alignment *content*. The wall-clock generation time appears only in the `.fingerprint.json` sidecar file, never in the XML
+- **Report and diagnostic artifacts** — `generate --diagnose` writes `diagnostics/report.html`, the N+1 sensitivity XMLs, their manifest and the calibration density plots next to the output; `diagnose --report` is the standalone entry point for the same report
 - **LaTeX methods description** — Publication-ready methods paragraph
 - **Snakemake/Nextflow workflow templates** — Reproducible workflow files (templates: review before running on a cluster)
 - **Calibration provenance** — Fossil source, reference DOI, and calibration type for each calibration point
@@ -373,24 +403,25 @@ requires for that compilation unit.
 
 ## License
 
-The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (see `beast2py/tools/NOTICE`). The SPDX identifier is `MIT AND LGPL-2.1-only`. See [LICENSE](LICENSE) for details.
+The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (see `beast2py/tools/NOTICE`). The SPDX identifier is `MIT AND LGPL-2.1-only`. See [LICENSE](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE) for details.
 
 ## Citation
 
 If you use Beast2Py in your research, please cite the software:
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.0. Zenodo. https://doi.org/10.5281/zenodo.23088756
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.1. Zenodo. https://doi.org/10.5281/zenodo.24339566
 
-Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
+Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
 
 The repository is archived on Zenodo. The concept DOI
 [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) always resolves to
-the latest archived version. The v0.1.1 and v0.1.2 records are
-[10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757) and
-[10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749); the v0.2.0 version
-DOI is minted when the tag is deposited. Every GitHub release is archived
-automatically and receives its own version DOI — cite the concept DOI by default, or
-the version DOI when you need to pin a version.
+the latest archived version. Version DOIs are
+[10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566) for v0.2.1,
+[10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583) for v0.2.0,
+[10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749) for v0.1.2 and
+[10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757) for v0.1.1. Every
+GitHub release is archived automatically and receives its own version DOI — cite the
+concept DOI by default, or the version DOI when you need to pin a version.
 
 ## Development
 
@@ -407,9 +438,9 @@ pytest tests -v -rs
 
 `main` is protected: the `ci-gate` check has to pass before anything can be merged, so a
 pull request with a failing test, lint or packaging step cannot land. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the full checklist, including how to run the BEAST2
-validation gate locally and what to do if you change `beast2py/tools/Beast2Validator.java`.
-To report a security problem, do not open an issue — see [SECURITY.md](SECURITY.md).
+[CONTRIBUTING.md](https://github.com/ZengZichao/Beast2Py/blob/main/CONTRIBUTING.md) for the full checklist, including how to run the BEAST2
+live validation locally and what to do if you change `beast2py/tools/Beast2Validator.java`.
+To report a security problem, do not open an issue — see [SECURITY.md](https://github.com/ZengZichao/Beast2Py/blob/main/SECURITY.md).
 
 ## Author
 

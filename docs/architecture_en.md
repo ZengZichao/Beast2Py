@@ -10,7 +10,7 @@ Beast2Py follows a layered architecture designed for extensibility and maintaina
 
 | Module | File | Responsibility |
 |------|------|------|
-| CLI Entry | `main.py` | Command-line argument parsing, the four numbered checks (Gate 0 plus the three generation gates), workflow orchestration |
+| CLI Entry | `main.py` | Command-line argument parsing, the four checks (config check plus the three XML checks), workflow orchestration |
 | Python API | `api.py` | `Beast2Py` facade — the same pipeline as the CLI, callable from Python (the CLI-only `prior-summary` trace command has no API equivalent) |
 | Configuration | `config.py` | YAML config parsing, strict key/boolean/domain validation, default filling |
 | Data Models | `models.py` | Dataclass definitions of the configuration and analysis model (diagnostics and trace result types live in their own modules) |
@@ -22,7 +22,7 @@ Beast2Py follows a layered architecture designed for extensibility and maintaina
 | Calibration Diagnostics | `diagnostics.py` | Conflict detection, sensitivity analysis, visualization (core innovation) |
 | Trace Summary | `trace.py` | Reads BEAST2 `.log` files by column name, applies burn-in, and reports the median, 95% interval and ESS of each effective marginal prior plus its leave-one-out shift (backs `prior-summary`) |
 | Reproducibility | `reproducibility.py` | Analysis fingerprint, methods description, pipeline generation (core innovation) |
-| Validator | `validator.py` | XML structural and semantic validation, id/idref consistency, BEAST2 gate |
+| Validator | `validator.py` | XML structural and semantic validation, id/idref consistency, BEAST2 live validation |
 | Utility Functions | `utils.py` | ID generation, XML serialization, distribution calculations |
 | Model Registry | `registry.py` | Model name to XML spec mapping, extensible registration |
 | BEAST2 Validation Launcher | `beast2_validate.sh` | Headless BEAST2 validation entry point shipped *inside* the package (the repository root keeps only a thin wrapper of the same name) |
@@ -60,18 +60,18 @@ Beast2Py follows a layered architecture designed for extensibility and maintaina
      estimated state node has an operator and that no operator touches a fixed one
         │
         ▼
-6. Validation Gates (main.py) — nothing is written unless every
-   gate that ran passes; any failure exits non-zero. Gate 0 already ran at step 2, before an
-   XML string existed, which is why the three generation gates print denominators of "/3"
-   ├── Gate 0 parse-time provenance + character validation (config.py) — the step 2 checks
-   ├── Gate 1 structural + semantic checks (validator.py)
-   ├── Gate 2 calibration conflict detection (diagnostics.py) ← Core Innovation
+6. Validation Checks (main.py)
+   check that ran passes; any failure exits non-zero. The config check already ran at step 2, before an
+   XML string existed, so the three XML checks are the ones reported at this step
+├── Config check: provenance + character validation (config.py) — the step 2 checks
+├── Structural check (validator.py)
+├── Semantic check: calibration conflict detection (diagnostics.py) ← Core Innovation
    │     same node, nested time order, intersecting non-nested monophyly;
    │     unchecked counted; prior similarity is descriptive and opt-in
-   └── Gate 3 optional BEAST2 parse + initAndValidate (beast2_validate.sh + tools/)
+└── BEAST2 live validation, optional (beast2_validate.sh + tools/)
         │
         ▼
-7. Output (only after the gates pass)
+7. Output (only after the checks pass)
    ├── BEAST2 XML file
    └── Reproducibility packaging (reproducibility.py) ← Core Innovation
        ├── Analysis fingerprint (config hash + data hash + tool version, date-free)
@@ -98,21 +98,21 @@ The `ModelRegistry` class in `registry.py` implements the Registry Pattern, mapp
 
 2. **YAML Configuration**: Declarative YAML configuration files for reproducibility and version control
 
-3. **Fail-Closed Validation**: The parser checks every configuration section against a key whitelist and refuses ambiguous booleans, out-of-domain priors and inputs the generator cannot honour, rather than silently filling in a default. Those parse-time checks are Gate 0; the three generation gates that judge the assembled XML run *after* it and *before* any file is written, and any failure exits non-zero. `--force` unlocks only the one thing that is safe to unlock: replacing an existing output file
+Those parse-time checks are the config check; the three checks that judge the assembled XML run *after* it
 
 4. **Estimated vs. Fixed Parameters**: The generator emits a parameter marked `estimate: false` as an inline `<parameter estimate="false">` child of the element that uses it, so that parameter never enters `<state>`, never receives an operator, and produces no trace column (`model.py::_state_node`). The writer then enforces both directions of that invariant: an estimated state node without an operator, or an operator attached to a fixed parameter, is an error
 
-5. **Checkpoint Interval Scales With the Chain**: `mcmc.store_every` defaults to `max(1, chain_length // 10000)`, the formula of `models.py::default_store_every` (its divisor is the constant `STORE_EVERY_CHAIN_DIVISOR = 10000`); `config.py` only calls it. Any run therefore gets roughly ten checkpoints instead of only one at the very end. The generator deliberately does not serialise the RNG `seed` into the XML: BEAST2's `MCMC` has no `seed` input, so the seed can only be passed as the command-line argument `beast -seed N`
+5. **Checkpoint Interval Scales With the Chain**: `mcmc.store_every` defaults to `max(1, chain_length // 10)`, the formula of `models.py::default_store_every` (its divisor is the constant `STORE_EVERY_CHAIN_DIVISOR = 10`); `config.py` only calls it. Any run therefore gets roughly ten checkpoints instead of only one at the very end. The generator deliberately does not serialise the RNG `seed` into the XML: BEAST2's `MCMC` has no `seed` input, so the seed can only be passed as the command-line argument `beast -seed N`
 
 6. **Partition ID Namespacing**: Parameter IDs that differ between partitions carry the partition ID as a prefix (e.g., `gene1.hky.kappa`), while partition-independent state nodes keep a bare id (`tree`, `birthRate`) — which is what keeps multi-partition models addressable
 
 7. **One Linked Topology**: Every partition is assembled on a single shared tree. The parser refuses `tree: separate` and per-partition tree ids outright: if it silently fell back to linked gene trees, an analysis intended as *BEAST-style would become a fully linked one
 
-8. **Descriptive Similarity, Not Redundancy**: Similar marginal priors of independent clades are not a conflict. The prior-similarity report is off by default; when enabled with an explicit threshold it returns severity `info`, no merge recommendation, and no Gate 2 effect. The blocking rules all come from the four structural groups `diagnostics.DETECTABLE_CHECKS` lists: an incompatible or duplicated pair on the same node, a nested pair whose parent prior is wholly younger than its child, monophyly declarations that no rooted tree can satisfy, and the semantically illegal cases (root + originate, tipsonly + originate, an out-of-support or non-finite distribution parameter) — the parser refuses the two `originate` combinations outright, whereas an out-of-support or non-finite parameter is only a warning by default and becomes a parse-time error only when `diagnostics.strict_distributions: true` upgrades it. Within the same-node group only a contradiction is a Gate 2 `error` — disjoint 95% intervals stop the run — while a duplicated pair, or two different distributions whose 95% intervals overlap, is a `warning` that leaves the gate passing. Distributions with undefined statistics (OneOnX) produce `unchecked` pairs. No similarity threshold ships as a default: `diagnostics.py` deliberately holds no such constant, because none has been calibrated against a reference set, and requesting the report without a threshold is an error rather than a silent fallback
+8. **Descriptive Similarity, Not Redundancy**: Similar marginal priors of independent clades are not a conflict. The prior-similarity report is off by default; when enabled with an explicit threshold it returns severity `info`, no merge recommendation, and no effect on the semantic check. The blocking rules all come from the four structural groups `diagnostics.DETECTABLE_CHECKS` lists: an incompatible or duplicated pair on the same node, a nested pair whose parent prior is wholly younger than its child, monophyly declarations that no rooted tree can satisfy, and the semantically illegal cases (root + originate, tipsonly + originate, an out-of-support or non-finite distribution parameter) — the parser refuses the two `originate` combinations outright, whereas an out-of-support or non-finite parameter is only a warning by default and becomes a parse-time error only when `diagnostics.strict_distributions: true` upgrades it. Within the same-node group only a contradiction is a semantic-check `error` — disjoint 95% intervals stop the run — while a duplicated pair, or two different distributions whose 95% intervals overlap, is a `warning` that leaves the check passing. Distributions with undefined statistics (OneOnX) produce `unchecked` pairs. No similarity threshold ships as a default: `diagnostics.py` deliberately holds no such constant, because none has been calibrated against a reference set, and requesting the report without a threshold is an error rather than a silent fallback
 
-9. **Gate 2 States Its Own Boundary**: `diagnostics.DETECTABLE_CHECKS`, `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` are the single source for what the static gate decides and what it cannot see (effective-marginal-prior distortion, posterior dominance, MCMC non-convergence, insufficient data). `gate2_scope_lines()` renders the first two for `diagnose`, `gate2_scope_html()` renders them together with `PRIOR_LAYERS` in the HTML report, and `NOT_DETECTABLE_LABELS` is interpolated directly into the Gate 2 notice that `generate` prints, so an output that says "passed" cannot imply more than the code can deliver
+9. **The Semantic Check States Its Own Boundary**: `diagnostics.DETECTABLE_CHECKS`, `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` are the single source for what the static check decides and what it cannot see (effective-marginal-prior distortion, posterior dominance, MCMC non-convergence, insufficient data). `semantic_check_scope_lines()` renders the first two for `diagnose`, `semantic_check_scope_html()` renders them together with `PRIOR_LAYERS` in the HTML report, and `NOT_DETECTABLE_LABELS` is interpolated directly into the semantic-check notice that `generate` prints, so an output that says "passed" cannot imply more than the code can deliver
 
-10. **Self-Contained BEAST2 Gate**: The headless validator lives inside the package (`beast2py/beast2_validate.sh`, `beast2py/tools/`), so a plain `pip install .` ships a working gate 3. The script searches a batch of candidate paths for a JDK 17 or newer (`BEAST2_JAVA_CANDIDATES`, `JAVA_HOME`, `/usr/libexec/java_home`, the Homebrew and system JVM directories, and only then `java` on `PATH`), and honours `BEAST2_JAR`, `BEAST2_SKIP_JAVA_HOME_TOOL`, `BEAST2_SKIP_JDK_PROBES` and `BEAST2_VALIDATE_TRACE`
+10. **Self-Contained BEAST2 Live Validation**: The headless validator lives inside the package (`beast2py/beast2_validate.sh`, `beast2py/tools/`), so a plain `pip install .` ships a working BEAST2 live validation. The script searches a batch of candidate paths for a JDK 17 or newer (`BEAST2_JAVA_CANDIDATES`, `JAVA_HOME`, `/usr/libexec/java_home`, the Homebrew and system JVM directories, and only then `java` on `PATH`), and honours `BEAST2_JAR`, `BEAST2_SKIP_JAVA_HOME_TOOL`, `BEAST2_SKIP_JDK_PROBES` and `BEAST2_VALIDATE_TRACE`
 
 11. **Date-Free Fingerprint**: The analysis identifier is `B2P-{hash12}-{version}` (`reproducibility.py::generate_fingerprint`, the configuration digest), and the XML comment appends a digest over the alignment sequences as `... | Data: {hash16}` (`generate_comment`). The same configuration and the same data therefore produce the same identifier on every machine and on every day; the wall-clock generation time lives only in the JSON sidecar file
 

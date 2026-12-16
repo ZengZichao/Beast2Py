@@ -14,6 +14,12 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.23452749
     description: Zenodo version-specific DOI for version 0.1.2
+  - type: doi
+    value: 10.5281/zenodo.23882583
+    description: Zenodo version-specific DOI for version 0.2.0
+  - type: doi
+    value: 10.5281/zenodo.24339566
+    description: Zenodo version-specific DOI for version 0.2.1 (this release)
 authors:
   - family-names: Zeng
     given-names: Zichao

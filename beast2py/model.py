@@ -225,31 +225,47 @@ def _rate_estimate(raw: Any, where: str) -> bool:
 
 
 def _estimate_calibration_age(dist) -> float:
-    """Rough point age of a calibration distribution (for initial-tree sizing).
+    """Starting root height implied by one calibration distribution.
 
-    Returns 0.0 when no reasonable point estimate exists. Only used to pick a
-    starting root height, never for the model itself.
+    The starting tree only has to be plausible and older than the deepest
+    calibration, but the old version derived the age from the *location
+    parameter* of the distribution: a ``lognormal(M=3, S=1)`` calibration --
+    whose median is e^3 ~ 20 Ma -- got a starting root of 1.5 * 3 = 4.5 Ma,
+    a LogNormal M read as an age in Ma.  Beta/ChiSquare/Laplace returned 0 and
+    set no root height at all, and a Beta with an offset used
+    ``1.5 * offset``, i.e. the very bottom of its support.
+
+    The 95% upper bound of the distribution is used instead, because it is by
+    construction older than 95% of the prior mass, and it is capped at a small
+    multiple of the median so that a heavy upper tail (exponential, lognormal
+    with a large S) cannot propose an absurd starting root.
+
+    Args:
+        dist: The calibration distribution, or None.
+
+    Returns:
+        A non-negative starting age in the analysis' time unit, 0.0 when no
+        usable summary exists.
     """
     if dist is None:
         return 0.0
-    p = dist.parameters
-    t = str(dist.type).lower()
     try:
-        if t == "normal":
-            age = float(p.get("mean", 0.0))
-        elif t in ("lognormal", "log_normal"):
-            age = float(p.get("M", 0.0))
-        elif t == "uniform":
-            age = float(p.get("upper", 0.0))
-        elif t == "exponential":
-            age = 2.0 * float(p.get("mean", 0.0))
-        elif t == "gamma":
-            age = float(p.get("alpha", 1.0)) * float(p.get("beta", 1.0))
-        else:
-            age = 0.0
-    except (TypeError, ValueError):
+        from .utils import compute_distribution_stats
+
+        stats = compute_distribution_stats(
+            str(dist.type), dict(dist.parameters or {}), float(dist.offset or 0.0)
+        )
+        upper = float(stats["hpd_upper"])
+        median = float(stats["median"])
+    except (TypeError, ValueError, KeyError, AttributeError):
         return 0.0
-    return age + float(dist.offset or 0.0)
+    if not (upper == upper and upper > 0):  # NaN or non-positive
+        return 0.0
+    if median > 0:
+        # "Older than the calibration" beats "exactly at the calibration", but
+        # a 5x cap keeps a heavy tail from proposing an uninitialisable tree.
+        upper = min(upper, 5.0 * median)
+    return max(upper, 0.0)
 
 
 class ModelBuilder:
@@ -638,12 +654,18 @@ class ModelBuilder:
                 )
 
         elif clock.type in (ClockModelType.UCLN, ClockModelType.UCE):
+            # UCRelaxedClockModel treats clock.rate (ucld.mean) as the absolute
+            # mean rate and the distribution below as the *relative* rate
+            # multiplier, so that multiplier has to have mean 1.  Writing
+            # M=1.0 without meanInRealSpace declared a log-space location of 1,
+            # i.e. a real-space mean of e^(1 + S^2/2), which made BEAST2 warn
+            # "mean of distribution for relaxed clock model is not 1.0" and
+            # rescaled every rate by a factor the YAML never asked for.
             clock_elem = ET.Element(
                 "branchRateModel",
                 {
                     "id": clock_id,
                     "spec": "beast.base.evolution.branchratemodel.UCRelaxedClockModel",
-                    "normalize": "true",
                 },
             )
 
@@ -683,9 +705,20 @@ class ModelBuilder:
                     {
                         "id": distr_id,
                         "spec": "beast.base.inference.distribution.LogNormalDistributionModel",
+                        "meanInRealSpace": "true",
                     },
                 )
-                ET.SubElement(distr_elem, "parameter", {"name": "M", "value": "1.0"})
+                # M is a constant, not an estimated parameter: it is not part
+                # of <state> and has no operator, so leaving the default
+                # estimate="true" described the XML as sampling a location it
+                # never moves.  The value stays 1.0 (real space) so the
+                # multiplier has mean 1 and BEAST2's identifiability check is
+                # satisfied.
+                ET.SubElement(
+                    distr_elem,
+                    "parameter",
+                    {"name": "M", "value": "1.0", "estimate": "false"},
+                )
                 # ucld.stdev
                 #
                 # "probability" clamped this to (0, 1], which rejected perfectly
@@ -706,25 +739,32 @@ class ModelBuilder:
                     )
                     state_nodes.append((stdev_id, stdev_node))
                 else:
-                    ET.SubElement(
-                        distr_elem,
-                        "parameter",
-                        {
-                            "id": stdev_id,
-                            "name": "S",
-                            "value": format_number(stdev_node["value"]),
-                            "lower": format_number(stdev_node["lower"]),
-                            "upper": format_number(stdev_node["upper"]),
-                            "estimate": "false",
-                        },
-                    )
+                    # ``upper`` is optional (PARAM_SUPPORT leaves rate
+                    # parameters unbounded above), so formatting it
+                    # unconditionally crashed with
+                    # "float() argument must be ... not 'NoneType'" whenever a
+                    # user fixed ucld_stdev without also giving an upper bound.
+                    stdev_attrs = {
+                        "id": stdev_id,
+                        "name": "S",
+                        "value": format_number(stdev_node["value"]),
+                        "lower": format_number(stdev_node["lower"]),
+                        "estimate": "false",
+                    }
+                    if stdev_node["upper"] is not None:
+                        stdev_attrs["upper"] = format_number(stdev_node["upper"])
+                    ET.SubElement(distr_elem, "parameter", stdev_attrs)
             else:  # UCE
                 distr_elem = ET.SubElement(
                     clock_elem,
                     "distr",
                     {"id": distr_id, "spec": "beast.base.inference.distribution.Exponential"},
                 )
-                ET.SubElement(distr_elem, "parameter", {"name": "mean", "value": "1.0"})
+                ET.SubElement(
+                    distr_elem,
+                    "parameter",
+                    {"name": "mean", "value": "1.0", "estimate": "false"},
+                )
 
             # Tree input (required by UCRelaxedClockModel)
             ET.SubElement(clock_elem, "tree", {"idref": tree_id})
@@ -750,7 +790,7 @@ class ModelBuilder:
                         "dimension": branch_count,
                         "estimate": True,
                         "lower": 0.0,
-                        "spec": "parameter.IntegerParameter",
+                        "spec": "beast.base.inference.parameter.IntegerParameter",
                         "role": "integer",
                     },
                 )
@@ -767,6 +807,35 @@ class ModelBuilder:
                     "tree": ref(tree_id),
                 },
             )
+
+            # Mean rate.  RandomLocalClockModel inherits
+            # BranchRateModel.clock.rate, whose default is a constant 1.0; with
+            # the input absent BEAST2 pins the mean rate to 1.0 and only warns
+            # ("no up item specified in UpDownOperator"), so a configured
+            # clock_rate was silently ignored.  Emitting the input (and adding
+            # it to the state) lets the rate be estimated and gives the
+            # UpDownOperator something to pair with the tree.
+            rate_id = make_xml_id("clockRate", partition_id)
+            cr = clock.clock_rate or RealParameter(value=1.0)
+            _, cr_node = _state_node(rate_id, cr, role="rate", default_value=1.0)
+            if cr_node["estimate"]:
+                ET.SubElement(
+                    clock_elem,
+                    "parameter",
+                    {"idref": rate_id, "name": "clock.rate"},
+                )
+                state_nodes.append((rate_id, cr_node))
+            else:
+                rate_attrs = {
+                    "id": rate_id,
+                    "name": "clock.rate",
+                    "value": format_number(cr_node["value"]),
+                    "lower": format_number(cr_node["lower"]),
+                    "estimate": "false",
+                }
+                if cr_node["upper"] is not None:
+                    rate_attrs["upper"] = format_number(cr_node["upper"])
+                ET.SubElement(clock_elem, "parameter", rate_attrs)
 
             # Rates: defined once in the state, referenced here
             rates_id = make_xml_id("rates", partition_id)
@@ -802,7 +871,7 @@ class ModelBuilder:
                         "value": "false",
                         "dimension": branch_count,
                         "estimate": True,
-                        "spec": "parameter.BooleanParameter",
+                        "spec": "beast.base.inference.parameter.BooleanParameter",
                         "role": "boolean",
                     },
                 )
@@ -1171,7 +1240,7 @@ class ModelBuilder:
             _, gs_node = _state_node(
                 bsg_id, gs_raw, role="integer", default_value=1, dimension=gs_dim
             )
-            gs_node["spec"] = "parameter.IntegerParameter"
+            gs_node["spec"] = "beast.base.inference.parameter.IntegerParameter"
             state_nodes.append((bsg_id, gs_node))
 
             # Tree intervals
@@ -1249,7 +1318,7 @@ class ModelBuilder:
                         "value": "true",
                         "dimension": n_pop - 1,
                         "estimate": True,
-                        "spec": "parameter.BooleanParameter",
+                        "spec": "beast.base.inference.parameter.BooleanParameter",
                         "role": "boolean",
                     },
                 )
@@ -1446,6 +1515,11 @@ class ModelBuilder:
                 if um is None or um.estimate:
                     up_rate_id = make_xml_id("ucld.mean", pid)
                     break
+            elif p.clock_model.type == ClockModelType.RLC:
+                cr = p.clock_model.clock_rate
+                if cr is None or cr.estimate:
+                    up_rate_id = make_xml_id("clockRate", pid)
+                    break
 
         updown_attrs = {
             "spec": "UpDownOperator",
@@ -1589,6 +1663,22 @@ class ModelBuilder:
                         operators.append(op)
 
                 elif clock.type == ClockModelType.RLC:
+                    # clock rate scaler: the mean rate now lives in the state,
+                    # so it needs its own proposal as well as the UpDown pairing.
+                    rate_id = make_xml_id("clockRate", pid)
+                    if rate_id in state_node_ids:
+                        op = ET.Element(
+                            "operator",
+                            {
+                                "id": f"{pid}.clockRateScaler",
+                                "spec": "ScaleOperator",
+                                "scaleFactor": "0.75",
+                                "weight": str(get_weight(f"{pid}_clock_rate_scaler", 1.0)),
+                                "parameter": ref(rate_id),
+                            },
+                        )
+                        operators.append(op)
+
                     # indicators bit flip
                     ind_id = make_xml_id("indicators", pid)
                     if ind_id in state_node_ids:
@@ -1999,14 +2089,15 @@ class ModelBuilder:
             # clade calibrated at, say, 6 Ma cannot sit below a coalescent-
             # scale root of ~2 Ma (invalid state, -inf likelihood). BEAST2's
             # RandomTree rescales the sampled tree to this root height when
-            # the constraints allow it.
+            # the constraints allow it.  The helper already returns a
+            # deliberate upper bound, so no extra safety multiplier is applied.
             if config.calibrations and config.calibration_method == CalibrationMethod.MRCA_PRIOR:
                 max_age = max(
                     (_estimate_calibration_age(cal.distribution) for cal in config.calibrations),
                     default=0.0,
                 )
                 if max_age > 0:
-                    init_elem.set("rootHeight", str(round(max_age * 1.5, 3)))
+                    init_elem.set("rootHeight", str(round(max_age, 3)))
 
             return init_elem
 

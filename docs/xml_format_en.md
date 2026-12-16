@@ -7,9 +7,9 @@ English | [中文](xml_format_zh.md)
 Beast2Py generates BEAST2 v2.7.x compatible XML files using `xml.etree.ElementTree`,
 verified against a BEAST 2.7.7 runtime whose `BEAST.base` package is upgraded to 2.7.8.
 This document describes the XML structure the tool produces.
-The generator assembles the XML in memory and writes it to disk only after the validation
-gates (structural and semantic checks, calibration conflict detection, and — on request —
-the BEAST2 parser plus `initAndValidate()`) have all passed. The files on disk therefore
+The generator assembles the XML in memory and writes it to disk only after the config,
+structural and semantic checks (including calibration conflict detection) and — on request —
+BEAST2 live validation (the parser plus `initAndValidate()`) have all passed. The files on disk therefore
 always have the structure described here.
 
 ## XML Structure
@@ -49,10 +49,10 @@ always have the structure described here.
     </distribution>
 
     <!-- 4. MCMC run configuration -->
-    <run id="mcmc" spec="MCMC" chainLength="10000000" preBurnin="0" storeEvery="1000">
+    <run id="mcmc" spec="MCMC" chainLength="10000000" preBurnin="0" storeEvery="1000000">
         <init spec="beast.base.evolution.tree.coalescent.RandomTree" id="randomTree"
-              initial="@tree" taxa="@alignment" rootHeight="10.275">...</init>
-        <state id="state" storeEvery="1000">...</state>
+              initial="@tree" taxa="@alignment" rootHeight="7.233">...</init>
+        <state id="state" storeEvery="1000000">...</state>
         <distribution idref="posterior"/>
         <operator>...</operator>
         <logger id="tracelog" .../>
@@ -89,8 +89,9 @@ target an estimated parameter.
 ### Attributes of the `<run>` element
 
 `chainLength`, `preBurnin` and `storeEvery` are written on `<run>` (and `storeEvery` also
-on `<state>`). `storeEvery` counts **logged samples**, not generations, and defaults to
-`max(1, chain_length // 10000)` unless `mcmc.store_every` says otherwise. There is
+on `<state>`). `storeEvery` counts **generations**, not logged samples, and defaults to
+`max(1, chain_length // 10)` (1,000,000 for the 10,000,000-generation chain above) unless
+`mcmc.store_every` says otherwise. There is
 deliberately **no `seed` attribute**: BEAST2's `MCMC` has no `seed` input, and writing one
 makes the XML unparseable — the RNG seed is the command-line argument `beast -seed N`. The
 `$(seed)` macro may still appear in logger file names, where BEAST2 expands it at run time.
@@ -128,7 +129,7 @@ and the writer emits every attribute in double quotes:
         <siteModel id="gene1.siteModel" spec="SiteModel">...</siteModel>
         <branchRateModel id="gene1.clockModel"
                          spec="beast.base.evolution.branchratemodel.UCRelaxedClockModel"
-                         normalize="true">...</branchRateModel>
+                         meanInRealSpace="true">...</branchRateModel>
     </distribution>
     <distribution id="gene2.treeLikelihood" spec="TreeLikelihood" data="@gene2" tree="@tree">
         <siteModel idref="gene1.siteModel"/>           <!-- Shared site model -->
@@ -194,11 +195,12 @@ distribution: UCLN carries a `LogNormalDistributionModel` with `M = 1` and
 `S = ucld.stdev`, UCE an `Exponential` whose `mean` is written as the fixed literal
 `<parameter name="mean" value="1.0"/>`; in both cases the user-facing `ucld.mean`
 parameter enters the clock separately,
-as the `clock.rate` input of the `UCRelaxedClockModel` element. The `normalize="true"`
-attribute, matching BEAUti's reference layout, is emitted only on those two relaxed
-`UCRelaxedClockModel` elements, so their rates and node ages stay identifiable. The random
+as the `clock.rate` input of the `UCRelaxedClockModel` element. The lognormal
+`LogNormalDistributionModel` carries `meanInRealSpace="true"` (`M` fixed at 1), and the
+`UCRelaxedClockModel` element is emitted **without** a `normalize` attribute, so the mean
+rate is read in real time units and the relative rates stay identifiable. The random
 local clock is written as `RandomLocalClockModel` with `ratesAreMultipliers="false"` and
-**no** `normalize` attribute; it adds two state nodes of its own, `rates` and `indicators`.
+adds two state nodes of its own, `rates` and `indicators`.
 
 ## Analysis Fingerprint
 

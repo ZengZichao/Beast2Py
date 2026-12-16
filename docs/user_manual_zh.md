@@ -1,6 +1,6 @@
 # Beast2Py 使用手册
 
-- **版本：** 0.2.0
+- **版本：** 0.2.1
 - **作者：** 曾子超 (Zichao Zeng) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **日期：** 2026 年
 
@@ -32,7 +32,8 @@
 20. [算子权重](#20-算子权重)
 21. [示例配置文件](#21-示例配置文件)
 22. [故障排除](#22-故障排除)
-23. [附录：模型完整列表](#23-附录模型完整列表)
+23. [附录 A：退出码与判定](#附录-a-退出码与判定)
+24. [附录 B：模型完整列表](#附录-b-模型完整列表)
 
 ---
 
@@ -55,7 +56,7 @@ Beast2Py 从 YAML 配置生成完整的 BEAST2 XML，支持的模型包括：
 以下两条性质贯穿本手册的所有小节。
 
 - **解析器失败即关闭。** 每个键都对照 schema 校验，每个布尔值都必须含义明确，每条比对都会检查等长、名称唯一和字符表合法，每个分布与树先验参数都会做值域检查。生成器无法兑现的输入一律报错，不会静默取默认值（见[第 22.1 节](#221-严格校验被拒绝的输入及其错误信息)）。
-- **写出 XML 有闸门把关。** `generate` 与 `quick` 先运行输入侧的解析期检查（闸门 0：校准溯源与字符校验），随后依次运行结构检查与校准冲突检测（闸门 1 与 2）；只有 `generate` 能在 `--beast2-validate` 下追加真实的 BEAST2 解析与初始化检查（闸门 3），`quick` 没有该选项。任一运行过的检查失败，命令都以非零码退出，并且不写出文件（见[第 16 节](#16-验证)）。
+- **只有通过全部检查才写出 XML。** `generate` 与 `quick` 先运行配置检查（对输入做校准溯源与比对字符校验），随后运行结构检查与语义检查（校准冲突检测）；只有 `generate` 能在 `--beast2-validate` 下追加真实的 BEAST2 解析与初始化检查（BEAST2 实机验证），`quick` 没有该选项。任一运行过的检查失败，命令都以非零码退出，并且不写出文件（见[第 16 节](#16-验证)）。
 
 ### 设计理念
 
@@ -79,7 +80,7 @@ Beast2Py 采用分层架构设计，分离为 CLI/API 入口层、配置管理�
 
 ### 2.1 前提条件
 
-Beast2Py 需要 Python 3.10 或更高版本以及 pip 包管理器。生成、诊断与结构验证器均为纯 Python 实现。可选的 BEAST2 验证闸门还需要安装 BEAST2，以及 **JDK 17 或更新版本**的运行时，因为 BEAST 2.7.x 的 class 文件无法在更旧的 JDK 上加载。本文所有内容均已针对 **BEAST2 v2.7.7** 及其自带的 JDK 17 核实；其他 2.7.x 版本预期可用，但未经测试。
+Beast2Py 需要 Python 3.10 或更高版本以及 pip 包管理器。生成、诊断与结构验证器均为纯 Python 实现。可选的 BEAST2 实机验证还需要安装 BEAST2，以及 **JDK 17 或更新版本**的运行时，因为 BEAST 2.7.x 的 class 文件无法在更旧的 JDK 上加载。本文所有内容均已针对 **BEAST2 v2.7.7** 及其自带的 JDK 17 核实；其他 2.7.x 版本预期可用，但未经测试。
 
 ### 2.2 从源码安装
 
@@ -109,7 +110,6 @@ pip install -e .
 
 | 包 | 用途 |
 |---|---|
-| lxml | 可选的 XML 解析后端，提供更快的解析速度 |
 | pytest | 运行测试套件 |
 | pytest-cov | 测试覆盖率统计 |
 | black | 代码格式化 |
@@ -123,32 +123,28 @@ pip install -e .
 pip install -e ".[dev]"
 ```
 
-安装可选 XML 后端：
-
-```bash
-pip install -e ".[xml]"
-```
+没有 XML 解析 extra：`defusedxml` 是结构验证器的硬依赖，本包不使用 `lxml`。
 
 ### 2.5 验证安装
 
 ```bash
 # 检查版本
 beast2py --version
-# 输出: Beast2Py v0.2.0
+# 输出: Beast2Py v0.2.1
 
 # 列出支持的模型
 beast2py list-models
 
 # 验证 Python API
 python3 -c "import beast2py; print(beast2py.__version__)"
-# 输出: 0.2.0
+# 输出: 0.2.1
 ```
 
 未安装时，在克隆出的仓库根目录下，所有命令都可以改用 `python3 -m beast2py.main <子命令>` 运行。两种形式走的是同一个入口（`[project.scripts] beast2py = "beast2py.main:main"`）。
 
-### 2.6 安装 BEAST2（可选，用于 BEAST2 验证闸门）
+### 2.6 安装 BEAST2（可选，用于 BEAST2 实机验证）
 
-BEAST2 可从 https://www.beast2.org/ 下载。传入 `--beast2-validate`（仅 `generate` 提供该选项，`quick` 没有）或 `--beast2`（用于 `validate`）即可启用第三道闸门；此时 `--beast2-path` 接受一个 BEAST2 的 `beast` 可执行文件，或一个 `beast2_validate.sh` 脚本。两者都不指定时，工具会自动定位随包发布的 `beast2_validate.sh`，依次查找安装包旁、项目根和 `PATH`。该脚本需要 `BEAST.base.jar`，按以下顺序查找：
+BEAST2 可从 https://www.beast2.org/ 下载。传入 `--beast2-validate`（仅 `generate` 提供该选项，`quick` 没有）或 `--beast2`（用于 `validate`）即可启用 BEAST2 实机验证；此时 `--beast2-path` 接受一个 BEAST2 的 `beast` 可执行文件，或一个 `beast2_validate.sh` 脚本。两者都不指定时，工具会自动定位随包发布的 `beast2_validate.sh`，依次查找安装包旁、项目根和 `PATH`。该脚本需要 `BEAST.base.jar`，按以下顺序查找：
 
 1. `$BEAST2_JAR` 指向的路径（若设置了该变量）；
 2. 最新的 `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`；
@@ -261,7 +257,7 @@ Beast2Py 的典型工作流包括以下步骤。
 
 ```bash
 # 步骤 1：创建 YAML 配置文件（见第 7 节完整参考）
-# 步骤 2：生成 XML（先过闸门 0 与三道生成闸门；任一失败即不写出文件）
+# 步骤 2：生成 XML（先过配置检查与三道 XML 检查；任一失败即不写出文件）
 beast2py generate --config config.yaml --output output.xml -v
 
 # 步骤 3：运行诊断（可选）
@@ -281,23 +277,24 @@ beast -overwrite output.xml
 ```text
 $ beast2py generate -c examples/config_basic.yaml -o /tmp/output.xml -v
 [INFO] Reading configuration: examples/config_basic.yaml
-[OK] Gate 0 (parse-time, before the 3 generation gates) passed: calibration provenance and alignment characters.
+[OK] Config check passed: calibration provenance and alignment characters.
   [verbose] Analysis: primates_basic_calibration
   [verbose] Partitions: 1
   [verbose] Calibrations: 1
   [verbose] Tree prior: yule
 [INFO] Generating BEAST2 XML...
-[OK] Gate 1/3 passed: Beast2Py structural checks (ids, idrefs, priors, operators).
-  [verbose] Gate 1: 0 errors, 0 warnings
-[OK] Gate 2/3 passed: no contradictory structural calibration conflicts (0 pairs assessed: 0 checked, 0 unchecked, 0 without an applicable relation). Unchecked pairs are not passes; prior similarity is descriptive and does not block this gate.
-[INFO] Gate 2 checks the specified marginal priors and their taxon sets only. It cannot rule out: distortion of the effective marginal prior; posterior dominance; MCMC non-convergence; insufficient data to inform a node.
+  [verbose] Default priors supplied for: alignment.freqParameter, alignment.gammaShape, birthRate. They are also listed in the XML header comment.
+[OK] Structural check passed: ids, idrefs, priors and operators are consistent.
+  [verbose] Structural check: 0 errors, 0 warnings
+[INFO] Semantic check: nothing to compare (1 calibration point(s); the pair rules need at least 2). No structural conflict was checked, so this is not a pass.
+[INFO] Semantic check reads the specified marginal priors and their taxon sets only. It cannot rule out: distortion of the effective marginal prior; posterior dominance; MCMC non-convergence; insufficient data to inform a node.
 [OK] XML written to: /tmp/output.xml
 [OK] Done!
 ```
 
-四道编号检查依次是：闸门 0（对**输入**做解析期校验——校准溯源规则与比对字符校验）、闸门 1（结构检查）、闸门 2（校准冲突检测）与闸门 3（BEAST2 解析并初始化）。闸门 0 不在 `/3` 这个分母里，因为它在任何 XML 字符串存在之前就已运行；它的标签本身就把这一点写了出来，所以进度行仍然只数到 3。
+四道检查依次是：配置检查（对**输入**做解析期校验——校准溯源规则与比对字符校验）、结构检查、语义检查（校准冲突检测）与 BEAST2 实机验证（解析并初始化）。每一行都写明它回答了哪个问题，因此一行绿色结果不会被误读成另一道检查。只有运行过的检查全部通过，`generate` 才写出 XML；`quick` 同理。
 
-加 `--beast2-validate` 会多出一行 `[OK] Gate 3/3 passed: BEAST2 parsed and initialised the model.`。缺 BEAST2 时输出改为 `[ERROR] Gate 3/3 unavailable: no BEAST2 installation was found, …`，退出码为 **2**，并且不写任何文件。加上 `--allow-unvalidated` 会把该结果降级为 `[WARN]` 并照样写出，此时不应把该 XML 称为已通过 BEAST2 验证。闸门 0 失败会打印 `[ERROR] Gate 0 (parse-time, before the 3 generation gates) failed: Configuration error: …`，退出码为 **1**，同样不写任何文件——三道生成闸门根本不会运行，因为此时还没有可供判定的 XML。
+加 `--beast2-validate` 会多出一行 `[OK] BEAST2 live validation passed: BEAST2 parsed and initialised the model.`。缺 BEAST2 时输出改为 `[ERROR] BEAST2 live validation unavailable: no BEAST2 installation was found, …`，退出码为 **2**，并且不写任何文件。加上 `--allow-unvalidated` 会把该结果降级为 `[WARN]` 并照样写出，此时不应把该 XML 称为已通过 BEAST2 验证。配置检查失败会打印 `[ERROR] Config check failed: Configuration error: …`，退出码为 **1**，同样不写任何文件——其余检查根本不会运行，因为此时还没有可供判定的 XML。
 
 ### 4.3 API 快速开始
 
@@ -368,9 +365,15 @@ output:
 
 ## 5. CLI 命令行命令详解
 
+两条输出约定对所有子命令成立。**数据走标准输出，其余全部走标准错误**——进度、
+`[OK]`/`[INFO]`/`[WARN]`/`[ERROR]` 行以及指纹标识符都在标准错误上。正因如此，
+`beast2py methods > methods.tex` 才是安全的：文件里只有 LaTeX，不会混进日志。**颜色可关、
+且只在终端上启用**：标准错误是终端时才上色；把 `NO_COLOR` 设为非空值（no-color.org 约定）
+或设 `CLICOLOR=0` 即关闭。管道或重定向的输出永不着色，日志因此始终可被 grep。
+
 ### 5.1 `generate` — 生成 BEAST2 XML
 
-从 YAML 配置文件生成完整的 BEAST2 XML，可同时运行诊断、生成指纹和方法学描述。只有运行过的每道闸门全部通过，`generate` 才写出文件。
+从 YAML 配置文件生成完整的 BEAST2 XML，可同时运行诊断、生成指纹和方法学描述。只有运行过的每项检查全部通过，`generate` 才写出文件。
 
 ```bash
 beast2py generate \
@@ -391,17 +394,17 @@ beast2py generate \
 | 参数 | 简写 | 必需 | 默认值 | 描述 |
 |---|---|---|---|---|
 | `--config` | `-c` | 是 | — | YAML 配置文件路径 |
-| `--output` | `-o` | 是 | — | 输出 XML 文件路径 |
-| `--diagnose` | | 否 | False | 同时运行校准诊断 |
+| `--output` | `-o` | 否 | 取配置中的 `output.file` | 输出 XML 文件路径。既没有 `-o` 也没有 `output.file` 时，命令以退出码 **2** 结束，而不是自造一个文件名 |
+| `--diagnose` | | 否 | False | 同时运行校准诊断：冲突检测、N+1 份敏感性 XML、密度图与 `diagnostics/report.html`，全部写在输出文件所在目录下 |
 | `--fingerprint` | | 否 | False | 生成分析指纹文件（`.fingerprint.json`） |
 | `--methods` | | 否 | False | 生成 LaTeX 方法学描述（`.methods.tex`） |
-| `--beast2-validate` | | 否 | False | 运行第三道生成闸门（闸门 3）：BEAST2 解析器，**并对每个对象调用 `initAndValidate()`**（需 BEAST2 与 JDK 17） |
+| `--beast2-validate` | | 否 | False | 运行 BEAST2 实机验证：BEAST2 解析器，**并对每个对象调用 `initAndValidate()`**（需 BEAST2 与 JDK 17） |
 | `--beast2-path` | | 否 | `beast` | BEAST2 校验脚本（`.sh`）或可执行文件路径；缺省时自动定位随包发布的 `beast2_validate.sh`（安装包旁、项目根或 `PATH` 上） |
 | `--allow-unvalidated` | | 否 | False | 与 `--beast2-validate` 同用：BEAST2 不可达时照样写出 XML；不加则该情形退出码为 **2** 且不写文件。与 `validate --beast2 --allow-unvalidated` 是同名、同拒绝方式的同一项豁免 |
 | `--force` | | 否 | False | `--output` 已存在时覆盖（默认：拒绝并退出码 1） |
 | `--verbose` | `-v` | 否 | False | 显示详细输出信息 |
 
-**闸门与退出码。** 四道编号检查按此顺序运行：闸门 0（配置的解析期校验——校准溯源规则与比对字符校验，在读 YAML 与 FASTA 时抛出），随后是闸门 1（Beast2Py 结构检查）、闸门 2（校准冲突检测），以及按需开启的闸门 3（BEAST2 解析与初始化）。三道生成闸门全部在写文件**之前**运行，而闸门 0 在 XML 字符串存在之前就已运行，这正是打印的分母保持 `/3` 的原因。任一生成闸门失败都会打印 `[ERROR] Gate n/3 failed: …`，以退出码 1 返回，并且不写出文件；闸门 0 失败则打印 `[ERROR] Gate 0 (parse-time, before the 3 generation gates) failed: Configuration error: …`，同样以退出码 1 返回、不写文件，因为此时还没有可供生成闸门判定的东西；Python API 此时抛出 `ValueError`。若输出旁残留早先的 `.fingerprint.json` 或 `.methods.tex`，而本次调用省略了 `--fingerprint`/`--methods`，CLI 会警告这些文件正在变陈旧。各道检查能证明什么、不能证明什么，见[第 16 节](#16-验证)。
+**检查与退出码。** 四项检查按此顺序运行：配置检查（配置的解析期校验——校准溯源规则与比对字符校验，在读 YAML 与 FASTA 时抛出），随后是结构检查、语义检查（校准冲突检测），以及按需开启的 BEAST2 实机验证（解析与初始化）。三道 XML 检查全部在写文件**之前**运行。任一 XML 检查失败都会打印 `[ERROR] <检查名> failed: …`，以退出码 1 返回，并且不写出文件；配置检查失败则打印 `[ERROR] Config check failed: Configuration error: …`，同样以退出码 1 返回、不写文件。退出码 2 表示命令无法开始工作（既没有 `-o` 也没有 `output.file`；或要求了 `--beast2-validate` 但 BEAST2 不可触达且未加 `--allow-unvalidated`）；CLI 把 BEAST2 的“模型被拒”（内部记 3）折回为 1。Python API 会区分这些情况，完整矩阵见[附录 A](#附录-a-退出码与判定)。若输出旁残留早先的 `.fingerprint.json` 或 `.methods.tex`，而本次调用省略了 `--fingerprint`/`--methods`，CLI 会警告这些文件正在变陈旧。各道检查能证明什么、不能证明什么，见[第 16 节](#16-验证)。
 
 **示例：**
 
@@ -413,7 +416,7 @@ beast2py generate -c examples/config_basic.yaml -o /tmp/output.xml
 beast2py generate -c examples/config_basic.yaml -o /tmp/output.xml \
     --diagnose --fingerprint --methods -v
 
-# 生成并用 BEAST2 原生验证（第三道闸门；需 JDK 17）
+# 生成并用 BEAST2 原生验证（需 JDK 17）
 JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
     beast2py generate -c examples/config_basic.yaml -o /tmp/output.xml --beast2-validate
 
@@ -444,6 +447,7 @@ beast2py diagnose \
 | `--sensitivity` | | 否 | False | 生成先验敏感性分析 XML（N+1 个） |
 | `--visualize` | | 否 | False | 生成校准分布密度图 |
 | `--sensitivity-xml-dir` | | 否 | `<报告目录>/diagnostics` | 敏感性 XML 写入该目录下的 `sensitivity/` 子目录 |
+| `--fail-on-conflict` | | 否 | False | 报告中出现 error 级校准冲突时退出 1。默认关闭，因为 `diagnose` 是报告命令：报告里含 error 也仍退出 0。退出码 2 保留给设置类错误（配置或样本轨迹读不出来） |
 | `--verbose` | `-v` | 否 | False | 显示详细输出信息 |
 
 **示例：**
@@ -454,9 +458,12 @@ beast2py diagnose -c examples/config_basic.yaml --report /tmp/report.html --sens
 
 # 仅冲突检测
 beast2py diagnose -c examples/config_basic.yaml --report /tmp/report.html
+
+# 报告含 error 级冲突时让 CI 作业失败
+beast2py diagnose -c examples/config_basic.yaml --report /tmp/report.html --fail-on-conflict
 ```
 
-需要注意，`generate` 已经把冲突检测器作为它的闸门 2 运行过了；`diagnose` 提供的是独立而更完整的报告（敏感性 XML、密度图、HTML）。
+`generate` 已经把同一个冲突检测器作为语义检查运行过了，加 `--diagnose` 时还会在输出旁写出 `diagnostics/report.html`。`diagnose` 是独立入口：报告路径显式给出，并可追加敏感性 XML 与密度图。两者共用同一个诊断引擎；`diagnose` 在报告含 error 级冲突时仍退出 0，除非加 `--fail-on-conflict`，而 `generate` 会拒绝写出 XML。
 
 ### 5.3 `quick` — 快速模式
 
@@ -497,7 +504,7 @@ beast2py quick \
 | `--force` | | 否 | False | `--output` 已存在时覆盖 |
 | `--verbose` | `-v` | 否 | False | 显示详细输出信息 |
 
-`quick` 运行与 `generate` 相同的闸门 1 与闸门 2，同样遵守 `--force`，但它**没有 `--beast2-validate` 选项**。需要 BEAST2 校验时，改用 `beast2py validate --xml output.xml --beast2` 验证结果。
+`quick` 运行与 `generate` 相同的结构检查与语义检查，同样遵守 `--force`，但它**没有 `--beast2-validate` 选项**。需要 BEAST2 校验时，改用 `beast2py validate --xml output.xml --beast2` 验证结果。
 
 `quick` 并不局限于核苷酸数据：默认 `--data-type auto` 按实际出现的残基推断类型，数据类型交叉校验比较的是 `--subst-model` 与那个推断出的类型，与 YAML 模式下的做法完全一致。因此核苷酸比对会拒绝氨基酸模型，氨基酸比对会拒绝核苷酸模型，而氨基酸比对配氨基酸模型可以正常工作（`examples/aminoacid.fasta` 配 `--subst-model wag`）。要覆盖推断，请显式传入 `nucleotide` 或 `aminoacid`。同一个校验器也解析校准点 YAML，因此加引号的 `monophyletic: "false"`、反向的 `uniform` 界、未知分布类型在这里同样报错。
 
@@ -560,11 +567,11 @@ beast2py validate \
 | 参数 | 必需 | 默认值 | 描述 |
 |---|---|---|---|
 | `--xml` | 是 | — | 待验证的 XML 文件路径 |
-| `--beast2` | 否 | False | 同时运行闸门 3，即 BEAST2 解析 + 初始化检查（本命令中记作 Level 2/2，`generate` 中记作 `--beast2-validate`；需 BEAST2 与 JDK 17） |
+| `--beast2` | 否 | False | 同时运行 BEAST2 实机验证（BEAST2 解析 + 初始化；本命令中记作 Level 2/2，`generate` 中记作 `--beast2-validate`；需 BEAST2 与 JDK 17） |
 | `--beast2-path` | 否 | `beast` | BEAST2 可执行文件或 `beast2_validate.sh` 路径 |
 | `--allow-unvalidated` | 否 | False | 与 `--beast2` 同用：BEAST2 不可达时仍把仅结构检查通过报告为成功；不加则该情形退出码为 **2**。与 `generate --beast2-validate --allow-unvalidated` 是同名、同豁免、同拒绝方式的同一选项 |
 
-**两级检查与闸门编号的对应关系。** `validate` 读的是 XML 文件而不是 YAML 配置，所以它没有闸门 0 可运行——解析期校验里属于良构（well-formed）检查的那一半就在 Level 1 内；它也重跑不了闸门 2（校准冲突），因为那需要当初生成这份 XML 的配置。于是每一行都把自己对应的闸门写进标签里：Level 1/2 就是闸门 1（结构检查），Level 2/2 就是闸门 3（BEAST2 解析 + 模型初始化）。
+**两级检查与检查名的对应关系。** `validate` 读的是 XML 文件而不是 YAML 配置，所以它没有配置检查可运行——配置检查里属于良构（well-formed）的那一半就在 Level 1 内；它也重跑不了语义检查（校准冲突），因为那需要当初生成这份 XML 的配置。于是每一行都写出自己对应的检查名：Level 1/2 就是结构检查，Level 2/2 就是 BEAST2 实机验证。
 
 **第 1 级（始终运行）。** 检查 XML 是否良构（well-formed），并检查下列各项：
 
@@ -576,9 +583,9 @@ beast2py validate \
 
 语义检查包括：每个被估计参数都带有 `Prior`，状态节点上下界未反向，初值落在自身界内且与声明维度匹配。有两项只给警告而不报错：`storeEvery` 关闭续算时，以及完全没有 `<sequence>` 子元素的 `<data>` 元素（`data '…' has no sequences`）——即空序列或过滤后为空的序列数据，除非它的 `spec` 是 `FilteredAlignment`（其序列保留在父比对中）。
 
-**第 2 级（`--beast2`）。** 无头 BEAST2 `XMLParser` 解析文件，**并对每个对象调用 `initAndValidate()`**。两级用不同措辞分别报告通过信息，并各自带上闸门映射（`Level 1/2 passed (Gate 1, structural checks): ids, idrefs, priors, bounds and XML well-formedness.` 与 `Level 2/2 passed (Gate 3): BEAST2 parsed and initialised the model.`）。
+**第 2 级（`--beast2`）。** 无头 BEAST2 `XMLParser` 解析文件，**并对每个对象调用 `initAndValidate()`**。两级用不同措辞分别报告通过信息，并各自带上检查名（`Level 1/2 passed (Structural check): ids, idrefs, priors, bounds and XML well-formedness.` 与 `Level 2/2 passed (BEAST2 live validation): BEAST2 parsed the XML and initialised every object (initAndValidate). …`）。
 
-**退出码，以及 `validate` 为何与 `generate` 不同。** 某一级真正运行并拒绝了该文件，退出码为 1。若显式要求了 `--beast2` 而 BEAST2 根本无法触达——没有安装、没有 JDK 17、或安装中缺少随包的验证助手——命令打印 `Level 2/2 not run (Gate 3, BEAST2 parse + model initialisation): …`，用自己的话说明原因，并以退出码 **2** 放弃：从未发生的检查被报告为拒绝，既不报告为通过，也不报告为 BEAST2 的判定，而且一个启动失败的工具不会把任何 JVM 输出交给用户。`--allow-unvalidated` 是显式降级为 `[WARN]` 与退出码 0，与 `generate` 提供的同名选项一致。不带 `--beast2` 的验证在结构通过时仍然退出 0：`generate` 要写文件，因此必须把它被要求运行的每一道闸门都变成门槛；`validate` 不写文件，只如实报告它被问到的那个问题。需要说明的是，两个子命令的拒绝现在完全一致，差别只在于各自承担的风险：`generate` 手上还有一份要落盘的文件，`validate` 什么都不写。这一不对称是有意为之。需要证明 BEAST2 读过该文件的 CI 作业必须加 `--beast2`，且不得加 `--allow-unvalidated`。
+**退出码，以及 `validate` 为何与 `generate` 不同。** 某一级真正运行并拒绝了该文件，退出码为 1。若显式要求了 `--beast2` 而 BEAST2 根本无法触达——没有安装、没有 JDK 17、或安装中缺少随包的验证助手——命令打印 `Level 2/2 not run (BEAST2 live validation): …`，用自己的话说明原因，并以退出码 **2** 放弃：从未发生的检查被报告为拒绝，既不报告为通过，也不报告为 BEAST2 的判定，而且一个启动失败的工具不会把任何 JVM 输出交给用户。`--allow-unvalidated` 是显式降级为 `[WARN]` 与退出码 0，与 `generate` 提供的同名选项一致。不带 `--beast2` 的验证在结构通过时仍然退出 0：`generate` 要写文件，因此必须把它被要求运行的每项检查都变成门槛；`validate` 不写文件，只如实报告它被问到的那个问题。需要说明的是，两个子命令的拒绝完全一致，差别只在于各自承担的风险：`generate` 手上还有一份要落盘的文件，`validate` 什么都不写。这一不对称是有意为之。需要证明 BEAST2 读过该文件的 CI 作业必须加 `--beast2`，且不得加 `--allow-unvalidated`。
 
 ```bash
 beast2py validate --xml examples/output_basic.xml
@@ -638,12 +645,12 @@ beast2py fingerprint \
 | 参数 | 简写 | 必需 | 默认值 | 描述 |
 |---|---|---|---|---|
 | `--config` | `-c` | 是 | — | YAML 配置文件路径 |
-| `--output` | `-o` | 否 | 仅输出到终端 | 输出 JSON 文件路径 |
+| `--output` | `-o` | 否 | 仅打印标识符 | 输出 JSON 文件路径。不给时只在标准错误上打印 `Fingerprint: B2P-…`，标准输出没有 JSON |
 | `--verbose` | `-v` | 否 | False | 显示详细指纹信息 |
 
 **指纹格式：** `B2P-{配置哈希前 12 位}-{工具版本}`，例如 `B2P-683694fabe0b-0.2.1`。该标识符**不含日期与时区**，因此同一配置在同一比对数据上重跑，总能复现相同的标识符。12 个十六进制字符即 48 位摘要：按生日界估算，出现一次碰撞的概率达到 50% 需要 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ 个不同分析——即约 2 × 10⁷，而不是开方捷径给出的 2**24 = 1.7 × 10⁷。它是变更检测令牌，不是全局唯一键。
 
-**指纹 JSON 文件内容**（对 `examples/config_basic.yaml` 的实测输出）：
+**指纹 JSON 文件内容**（`beast2py fingerprint -o`，对 `examples/config_basic.yaml` 的实测输出）：
 
 ```json
 {
@@ -653,13 +660,14 @@ beast2py fingerprint \
   "data_hash": "72a8314e0bde0640",
   "hash_bits": 48,
   "collision_note": "The identifier truncates the configuration digest to 48 bits; a 50% chance of one collision needs sqrt(2 * 2**48 * ln 2), about 1.98e+07 distinct analyses, so it is a change-detection token rather than a globally unique key.",
-  "tool_version": "0.2.0",
+  "tool_version": "0.2.1",
   "beast2_version": "2.7.7",
-  "generation_time": "2026-11-02T15:25:43.301130",
-  "analysis_name": "primates_basic_calibration",
-  "xml_digest": "9f7a2771775f9fcfdf59f419576ea866f048fce879484b9d96fbd95266323bc8"
+  "generation_time": "2026-12-15T20:10:57.026200",
+  "analysis_name": "primates_basic_calibration"
 }
 ```
+
+该文件共 **10** 个键。`generate --fingerprint` 会多写第 11 个键 `xml_digest`，其值是实际写出那份 XML 的 SHA-256；只有这条路径有它，因为 `fingerprint` 从不组装 XML（因此它始终是一条快速、只读的命令）。
 
 上述 `generation_time` 是采集该样本的时刻；标识符本身不含时间成分，同一配置在同一比对数据上重跑总得到 `B2P-683694fabe0b-0.2.1`。
 
@@ -715,9 +723,9 @@ xml_str = b2p.generate_xml(
 
 `config` 参数接受三种类型：YAML 文件路径（字符串）、配置字典（`dict`）或已解析的 `BEASTConfig` 对象。返回生成的 XML 字符串。
 
-给出 `output` 时，`generate_xml()` 让 XML 走**与 CLI 相同的闸门**（结构检查，随后是校准冲突检测），全部通过才写盘。任一闸门失败都会抛出 `ValueError`，并保持该文件原样；目标文件已存在时，需要 `force=True` 才会覆盖。
+给出 `output` 时，`generate_xml()` 让 XML 走**与 CLI 相同的检查**（结构检查，随后是校准冲突检测，`beast2_validate=True` 时再加 BEAST2 实机验证），全部通过才写盘。任一检查失败都会抛出 `ValueError`，并保持该文件原样；目标文件已存在时，需要 `force=True` 才会覆盖。
 
-这是刻意的设计：若先写文件再检查，库与命令行对“已验证”的含义就会不一致。如果只需要未经闸门的原始字符串，请直接调用 `XMLWriter(config).generate_xml()`。
+这是刻意的设计：若先写文件再检查，库与命令行对“已验证”的含义就会不一致。如果只需要未经检查的原始字符串，请直接调用 `XMLWriter(config).generate_xml()`。
 
 ### 6.3 `quick_generate` — 快速生成
 
@@ -738,7 +746,7 @@ xml_str = b2p.quick_generate(
 )
 ```
 
-它运行与 `generate_xml` 相同的闸门，`force` 的语义也一致。
+它运行与 `generate_xml` 相同的检查，`force` 的语义也一致。
 
 ### 6.4 `diagnose` — 运行诊断
 
@@ -856,7 +864,7 @@ result = b2p.generate(
 #                       'output': str}（如果 beast2_validate=True）
 ```
 
-`generate()` 把写盘动作委托给 `generate_xml()`，因此继承了同样的闸门与 `force` 行为：任一闸门失败都会先抛出 `ValueError`，不会写出文件。设 `beast2_validate=True` 而环境中没有 BEAST2 时，第三道闸门报告的是*跳过*而非通过；`XMLValidator.beast2_validation_status()` 区分 `"passed"`、`"failed"` 与 `"unavailable"`，因此缺失校验器时，该状态报告为不可用，绝不会报告为成功。
+`generate()` 把写盘动作委托给 `generate_xml()`，因此继承了同样的检查与 `force` 行为：任一检查失败都会先抛出 `ValueError`，不会写出文件。设 `beast2_validate=True` 而环境中没有 BEAST2 时，BEAST2 实机验证报告为*不可用*而非通过，并抛出 `Beast2UnavailableError`（除非 `allow_unvalidated=True`）；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。`XMLValidator.beast2_validation_status()` 区分 `"passed"`、`"failed"` 与 `"unavailable"`，因此缺失校验器时，该状态报告为不可用，绝不会报告为成功。
 
 ### 6.13 `list_models` — 列出模型
 
@@ -963,8 +971,8 @@ metadata:
   analysis_description: "分析描述"       # 分析描述（可选）
   author: "你的名字"                     # 作者（可选）
   date: "2026-08-01"                    # 自由文本日期（可选）
-  beast2_version: "2.7.8"              # BEAST2 版本（默认 2.7.8）
-  tool_version: "0.2.0"                # Beast2Py 版本（默认 0.2.0）
+  beast2_version: "2.7.8"              # 写入方法学描述的 BEAST2 版本（默认 2.7.8）
+  tool_version: "0.2.1"                # Beast2Py 版本（默认取运行中的包版本，0.2.1）
   embed_fingerprint: true              # 此处与 `output` 中均可写；`output` 中的同名键优先
 
 # === 序列数据 ===
@@ -1060,8 +1068,8 @@ mcmc:
   type: "standard"                      # standard / nested_sampling（默认 standard）
   chain_length: 10000000                # 链长度，必须 > 0（默认 10000000）
   pre_burnin: 0                         # 预烧入（默认 0，须 < chain_length）
-  store_every: 10000                    # 检查点间隔，按“已记录样本数”计；
-                                        # 缺省随链长伸缩 max(1, chain_length//10000)；-1 关闭
+  store_every: 10000                    # 检查点间隔，按代数计；
+                                        # 缺省随链长伸缩 max(1, chain_length//10)；-1 关闭
   sample_from_prior: false              # 是否仅从先验采样（默认 false）
   seed: 1                               # 会被接受并做值域校验，但**不**写入 XML：
                                         # BEAST2 的 MCMC 没有 `seed` 输入，
@@ -1312,7 +1320,7 @@ clock_model:
 
 - **生成器会兑现上下界。** `clock_rate`、`ucld.mean`、`ucld_stdev` 与 `gamma_shape` 的 `lower` 和 `upper` 都会传入 XML，因此约束 UCLN 标准差漂移是你写下的 `upper` 的职责，而不是生成器额外施加的某道界。两者都不给时，生成器套用该参数统计角色的内在支撑集，而 `ucld.stdev` 是以 `rate` 角色构建的，其支撑集为 `(0, None)`：该角色只贡献 0 这个下界，所以该状态节点在 0 处有下界、上方不设上界。这是有意为之——`ucld.stdev` 是分支间速率的对数尺度标准差，不是比例；旧的 `(0, 1]` 钳制会拒绝本来完全正常的强速率变异系统发育，现已移除。
 - **固定的时钟速率不能是唯一的时间尺度。** `clock_rate: {estimate: false}` 如今同样得到兑现：该参数以 `estimate="false"` 内联写出，离开状态空间、算子集合与轨迹。如果此时没有给出任何校准，绝对时间不可识别，解析器会拒绝这次运行（错误信息见[第 22.1 节](#221-严格校验被拒绝的输入及其错误信息)）。
-- **`ucld.mean` 归一化。** UCLN 与 UCE 的时钟 XML 以 `normalize="true"` 产出，与 BEAUti 的参考版式一致，从而保持速率与节点年龄可识别；随机局部时钟是另一个对象：`RandomLocalClockModel` 写出时带 `ratesAreMultipliers="false"`，且完全不带 `normalize` 属性。
+- **`ucld.mean` 归一化。** UCLN 的 `LogNormalDistributionModel` 带 `meanInRealSpace="true"`（不带 `normalize` 属性），从而保持速率与节点年龄可识别；随机局部时钟是另一个对象：`RandomLocalClockModel` 写出时带 `ratesAreMultipliers="false"`，且完全不带 `normalize` 属性。
 
 ---
 
@@ -1693,13 +1701,13 @@ tip_dates:
 
 **单系性冲突（`topology`）：** 检测有交集但不嵌套的分类单元集合。若两个校准都强制单系约束，这样的拓扑就不可能存在，检测器报告错误。
 
-**先验相似度是描述性的，不是冲突。** 两个独立支系完全可以有相似的年龄先验；相似密度并不说明化石信息冗余，也不构成合并或删除校准的理由。因此该报告**默认关闭**。只有在显式给出 `similarity_threshold` 时，检测器才把低于阈值的配对列为 `prior_similarity`，严重度为 `info`；它不给出行动建议，也绝不阻断闸门 2。工具不提供经过校准的默认阈值。见[第 14.9 节](#149-diagnostics-块)。
+**先验相似度是描述性的，不是冲突。** 两个独立支系完全可以有相似的年龄先验；相似密度并不说明化石信息冗余，也不构成合并或删除校准的理由。因此该报告**默认关闭**。只有在显式给出 `similarity_threshold` 时，检测器才把低于阈值的配对列为 `prior_similarity`，严重度为 `info`；它不给出行动建议，也绝不阻断语义检查。工具不提供经过校准的默认阈值。见[第 14.9 节](#149-diagnostics-块)。
 
-#### 闸门 2 判定什么、不能判定什么
+#### 语义检查判定什么、不能判定什么
 
-闸门 2 读的是配置而不是样本轨迹。`generate`、`quick`、`diagnose` 的输出与 HTML 报告都会打印这条边界，其唯一来源是 `beast2py/diagnostics.py` 中的 `DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`PRIOR_LAYERS`：
+语义检查读的是配置而不是样本轨迹。`generate`、`quick`、`diagnose` 的输出与 HTML 报告都会打印这条边界，其唯一来源是 `beast2py/diagnostics.py` 中的 `DETECTABLE_CHECKS`、`NOT_DETECTABLE_CHECKS`、`PRIOR_LAYERS`：
 
-| 闸门 2 能判定 | 闸门 2 不能判定，因而“通过”并不排除以下各项 |
+| 语义检查能判定 | 语义检查不能判定，因而“通过”并不排除以下各项 |
 | --- | --- |
 | 同一节点上互不相容或重复的一对校准 | 树先验、拓扑约束与其余校准造成的**有效边缘先验扭曲** |
 | 嵌套配对中父先验整体更年轻 | **后验主导**——判定它需要似然与配对的后验轨迹 |
@@ -1708,7 +1716,7 @@ tip_dates:
 
 表格所依据的四种分布彼此不同，各处使用同一名称：
 
-- **指定边缘先验**——YAML 里写下的分布，也是闸门 2 唯一能看到的；
+- **指定边缘先验**——YAML 里写下的分布，也是语义检查唯一能看到的；
 - **有效边缘先验**——该节点在树先验、拓扑约束与其余校准共同作用后实际抽样的边缘分布，只能靠运行仅先验链观察（第 14.3 节）；
 - **联合有效先验**——两个及以上节点年龄的联合分布；一条轨迹的一列只是一个边缘，联合分布需要同一轨迹里的联合样本，而不是把各列边缘拼起来；
 - **后验**——似然作用之后的分布；Beast2Py 不带数据运行 MCMC，也不估计它。
@@ -1814,7 +1822,7 @@ diagnostics:
 ```
 
 - `prior_similarity` 默认关闭。开启时必须给出正的 `similarity_threshold`；工具不提供经过校准的默认值。
-- `similarity_measure` 选择无量纲比值（W 除以两个 95% 区间的平均宽度）、绝对距离或两者。输出为 `prior_similarity`，严重度 `info`；它不给出合并建议，也绝不阻断闸门 2。
+- `similarity_measure` 选择无量纲比值（W 除以两个 95% 区间的平均宽度）、绝对距离或两者。输出为 `prior_similarity`，严重度 `info`；它不给出合并建议，也绝不阻断语义检查。
 - `strict_distributions: true` 把 Beta（无 offset）、Poisson 与 OneOnX 的用途警告升级为配置错误。
 - 旧的 `overlap_measure` / `overlap_threshold` / `relative_overlap_threshold` 键仍可作为别名解析，但只会启用同一份描述性报告。
 
@@ -1883,7 +1891,7 @@ sm_path, nf_path = b2p.generate_pipeline("config.yaml", pipeline_type="both", ou
 
 ## 16. 验证
 
-从一份配置到一个 BEAST2 真能运行的文件，中间隔着四道编号检查，CLI 打印的就是这套编号：**闸门 0** 是对输入的解析期校验（`ConfigParser.parse` 在读 YAML 与 FASTA 时抛出的校准溯源规则与比对字符校验），**闸门 1** 是下文的结构验证，**闸门 2** 是校准冲突检测（[第 14 节](#14-校准诊断)），**闸门 3** 是 16.2 的 BEAST2 原生验证。闸门 0 不计入其余三道打印的 `/3` 分母，因为它在任何 XML 字符串存在之前就已运行。`validate` 把闸门 1 与闸门 3 报告为它的两级；它没有闸门 0（读的是 XML，不是配置），也没有闸门 2（那需要当初生成这份 XML 的配置）。
+从一份配置到一个 BEAST2 真能运行的文件，中间隔着四项检查，CLI 逐项点名：**配置检查**是对输入的解析期校验（`ConfigParser.parse` 在读 YAML 与 FASTA 时抛出的校准溯源规则与比对字符校验），**结构检查**是下文的结构验证，**语义检查**是校准冲突检测（[第 14 节](#14-校准诊断)），**BEAST2 实机验证**是 16.2 的 BEAST2 原生验证。`validate` 把结构检查与 BEAST2 实机验证报告为它的两级；它没有配置检查（读的是 XML，不是配置），也没有语义检查（那需要当初生成这份 XML 的配置）。
 
 ### 16.1 结构验证
 
@@ -1932,19 +1940,19 @@ beast2py validate --xml output.xml --beast2 --beast2-path /path/to/beast
 result = b2p.validate_xml("output.xml", beast2_validate=True, beast2_path="/path/to/beast")
 ```
 
-这条路径与 `generate` 的闸门 3 完全相同，需要安装 BEAST2 与一个 **JDK 17 或更新版本**，`--beast2-path` 可指向特定安装或脚本。随包脚本在[第 2.6 节](#26-安装-beast2可选用于-beast2-验证闸门)所列的候选中搜索该 JDK，而不是只信 `PATH`：`PATH` 上一个更旧的 `java` 不该遮蔽可用的 `openjdk@17`。所有候选都不合格时，脚本给出清晰的信息并以退出码 2 放弃。
+这条路径与 `generate` 的 BEAST2 实机验证完全相同，需要安装 BEAST2 与一个 **JDK 17 或更新版本**，`--beast2-path` 可指向特定安装或脚本。随包脚本在[第 2.6 节](#26-安装-beast2可选用于-beast2-实机验证)所列的候选中搜索该 JDK，而不是只信 `PATH`：`PATH` 上一个更旧的 `java` 不该遮蔽可用的 `openjdk@17`。所有候选都不合格时，脚本给出清晰的信息并以退出码 2 放弃。
 
 `beast2_validation_status` 区分三种结果：`passed`、`failed` 与 `unavailable`。缺少 BEAST2 安装报告为*不可用*，绝不会报告为通过。由于这项检查是显式要求的，生成会以退出码 2 停止，除非加 `--allow-unvalidated`。
 
-`validate --beast2` 对独立验证套用同一条规则：BEAST2 不可达时退出码为 2 并打印 `Level 2/2 not run (Gate 3, …)`，而不是悄悄通过，也不是退出码 1——后者只留给 BEAST2 真正拒绝的模型。退出码约定，以及不带 `--beast2` 的 `validate` 为何可以合理地退出 0，见[第 5.4 节](#54-validate--验证-xml)。
+`validate --beast2` 对独立验证套用同一条规则：BEAST2 不可达时退出码为 2 并打印 `Level 2/2 not run (BEAST2 live validation): …`，而不是悄悄通过，也不是退出码 1——后者只留给 BEAST2 真正拒绝的模型。退出码约定，以及不带 `--beast2` 的 `validate` 为何可以合理地退出 0，见[第 5.4 节](#54-validate--验证-xml)。
 
-**解析闸门不会校验附加包之间的依赖声明。** 用到附加包的 XML 只在 `spec=` 属性里写出类名，`XMLParser` 按名字加载它当下需要的类，从不查阅已安装附加包 `version.xml` 里的 `<depends>` 条目。因此引用 `nestedsampling.gss.NS` 的文件，即便装了 NS 却没装 NS 所声明的 MODEL_SELECTION 依赖，照样能解析并初始化——闸门 3 通过，`validate --beast2` 打印 `Level 2/2 passed (Gate 3)`。这是解析器本身的性质，而不是某个环境的性质：发布覆盖矩阵所用的项目本地附加包集合里确实装了 MODEL_SELECTION 1.6.2（见 [16.3](#163-验证状态)），而 CI 作业只是尽力抓取该包，因此有可能缺失。这句话只关于解析器，别读成别的保证：闸门 3 变绿并不说明附加包集合是完整的，未满足的依赖会在别处显形——包管理器或图形界面检查包元数据时，或是运行时真的需要缺失包里某个类时。运行嵌套抽样分析之前请先安装 MODEL_SELECTION；CI 的 integration 作业尽力取该包，只为让解析出的附加包集合与 NS 自己声明的一致。
+**配置检查不会校验附加包之间的依赖声明。** 用到附加包的 XML 只在 `spec=` 属性里写出类名，`XMLParser` 按名字加载它当下需要的类，从不查阅已安装附加包 `version.xml` 里的 `<depends>` 条目。因此引用 `nestedsampling.gss.NS` 的文件，即便装了 NS 却没装 NS 所声明的 MODEL_SELECTION 依赖，照样能解析并初始化——BEAST2 实机验证通过，`validate --beast2` 打印 `Level 2/2 passed (BEAST2 live validation)`。这是解析器本身的性质，而不是某个环境的性质：发布覆盖矩阵所用的项目本地附加包集合里确实装了 MODEL_SELECTION 1.6.2（见 [16.3](#163-验证状态)），而 CI 作业只是尽力抓取该包，因此有可能缺失。这句话只关于解析器，别读成别的保证：实机验证变绿并不说明附加包集合是完整的，未满足的依赖会在别处显形——包管理器或图形界面检查包元数据时，或是运行时真的需要缺失包里某个类时。运行嵌套抽样分析之前请先安装 MODEL_SELECTION；CI 的 integration 作业尽力取该包，只为让解析出的附加包集合与 NS 自己声明的一致。
 
 ### 16.3 验证状态
 
-全部 **19** 个示例配置文件都通过了对其运行过的每一道检查：闸门 0（解析期的溯源与字符校验）、闸门 1（结构检查）、闸门 2（校准冲突检测）与闸门 3（BEAST2 `parseFile` 与 `initAndValidate` 检查）。闸门 3 使用无头模式下的原生 BEAST2 **v2.7.7** 解析器，无需 JavaFX。其中两份依赖附加包的文件——`config_bd_skyline.yaml` 与 `config_nested_sampling.yaml`——已对照项目本地 BEAST home（`tools/beast_home/.beast/2.7/`）下安装的附加包核实，即 **BDSKY 1.5.1**、**NS 1.2.2** 与 **MODEL_SELECTION 1.6.2**。NS 自己的 `version.xml` 把 MODEL_SELECTION 声明为依赖，而它当时确实装着；至于它缺失时闸门 3 依然会过，那是 16.2 所述解析器行为的推论，而不是这个环境给出的证据。
+全部 **19** 个示例配置文件都通过了对其运行过的每一项检查：配置检查（解析期的溯源与字符校验）、结构检查、语义检查（校准冲突检测）与 BEAST2 实机验证（BEAST2 `parseFile` 与 `initAndValidate` 检查）。BEAST2 实机验证使用无头模式下的原生 BEAST2 **v2.7.7** 解析器，无需 JavaFX。其中两份依赖附加包的文件——`config_bd_skyline.yaml` 与 `config_nested_sampling.yaml`——已对照项目本地 BEAST home（`tools/beast_home/.beast/2.7/`）下安装的附加包核实，即 **BDSKY 1.5.1**、**NS 1.2.2** 与 **MODEL_SELECTION 1.6.2**。NS 自己的 `version.xml` 把 MODEL_SELECTION 声明为依赖，而它当时确实装着；至于它缺失时实机验证依然会过，那是 16.2 所述解析器行为的推论，而不是这个环境给出的证据。
 
-测试套件共收集 **559** 个测试：**538** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了闸门 3；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
+测试套件共收集 **734** 个测试：**713** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
 
 ---
 
@@ -1957,7 +1965,7 @@ mcmc:
   type: "standard"
   chain_length: 10000000      # 链长度（总迭代次数）
   pre_burnin: 0               # 预烧入迭代数（必须 < chain_length）
-  store_every: 1000           # 检查点间隔，按*已记录样本数*计（见下）
+  store_every: 1000           # 检查点间隔，按*代数*计（见下）
   sample_from_prior: false    # 仅从先验采样（用于敏感性分析）
   seed: 1                     # 供 `beast -seed` 使用的随机种子（**不写入 XML**，见下）
   threads: 4                  # 生成的流程文件中 `beast -threads N` 的线程数（见下）
@@ -1965,7 +1973,7 @@ mcmc:
 
 **`mcmc.threads` 只安排运行，不改变分析。** 它是 `beast2py pipeline` 生成的 Snakemake/Nextflow 流程里写入的线程数（`beast -threads N`）；这一数值曾被硬编码为 4 且无法修改。`beast2py pipeline --threads N`（API 中为 `generate_pipeline(..., threads=N)`）会为本次生成的流程覆盖配置里的取值。`N` 必须是正整数，否则报 `mcmc.threads must be >= 1, got N` 并拒绝生成；笔记本或受限的 HPC 分区可设为 1。由于它改变的是运行的调度方式而非后验，它被刻意排除在分析指纹之外：同一份 YAML 用不同线程数仍属同一个分析。
 
-**`store_every` 计量的是已记录的样本数，不是代数。** BEAST2 的 `MCMC` 判断 `(sampleNr + 1) % storeEvery == 0`（`MCMC.java:490`）。因此在默认的 `logEvery` 下，`store_every` 是两个 `.xml.state` 检查点之间*保存的样本*数，也就是中断后可续算的位置个数。默认值**随链长伸缩**，即 `max(1, chain_length // 10000)`：链长 1,000 万时为 `1000`，100 万时为 `100`。这样任何一次运行都能得到大约十个检查点，而不是只有最末的一个。显式写 `-1` 仍然合法，但会关闭检查点，此时验证器给出 `storeEvery='-1' ... cannot be resumed` 警告。
+**`store_every` 计量的是代数，不是已记录的样本数。** BEAST2 的 `MCMC` 判断 `(sampleNr + 1) % storeEvery == 0`（`MCMC.java:490`），其中 `sampleNr` 计的是代数；日志器的 `log_every` 是另一项设置。因此 `store_every` 是两个 `.xml.state` 检查点之间*经历的代数*，也就是中断后可续算的位置个数。默认值**随链长伸缩**，即 `max(1, chain_length // 10)`：链长 1,000 万时为 `1,000,000`，100 万时为 `100,000`。这样任何一次运行都能得到大约十个检查点，而不是只有最末的一个。显式写 `-1` 仍然合法，但会关闭检查点，此时验证器给出 `storeEvery='-1' ... cannot be resumed` 警告。
 
 **生成器刻意不把 `mcmc.seed` 写进 XML。** BEAST2 的 `MCMC` 没有 `seed` *输入*，写出一个会让模型无法解析（`has no input with name seed`）。随机数种子是命令行参数（`beast -seed N`）。Beast2Py 把 `mcmc.seed` 保留在配置里，供 CLI 与启动器消费。日志文件名中仍可携带 `$(seed)` 宏，由 BEAST2 在运行时展开（见[第 18 节](#18-日志器配置)）。
 
@@ -2246,7 +2254,7 @@ evaluated.
 
 **`Calibration taxon not found in any alignment`**
 
-检查校准中的分类单元名称是否与序列头完全匹配。FASTA 序列头取 `>` 之后的第一个词作为分类单元名，且大小写敏感。
+检查校准中的分类单元名称是否与序列头完全匹配。FASTA 序列头取 `>` 之后的第一个词作为分类单元名，且大小写敏感。若序列头带描述（如 `>taxonA mitochondrial sequence`），读取器只保留 `taxonA`，并警告该序列头已被截断为第一个词、同时给出原始序列头——因为日志与树将使用截短后的名字。
 
 **`Partition ID not matching alignment`**
 
@@ -2287,7 +2295,7 @@ java -cp launcher.jar beast.util.PackageManager -add NS
 
 **先验相似度（描述性）**
 
-两个独立支系的相似边缘先验并不说明化石信息冗余，也不构成合并或删除校准的理由。该报告默认关闭；只有在显式给出阈值时才返回 `prior_similarity`，严重度 `info`，不给出建议，也不影响闸门 2。见[第 14.9 节](#149-diagnostics-块)。
+两个独立支系的相似边缘先验并不说明化石信息冗余，也不构成合并或删除校准的理由。该报告默认关闭；只有在显式给出阈值时才返回 `prior_similarity`，严重度 `info`，不给出建议，也不影响语义检查。见[第 14.9 节](#149-diagnostics-块)。
 
 **单系性冲突**
 
@@ -2333,38 +2341,71 @@ help(beast2py.api.Beast2Py)
 
 ---
 
-## 23. 附录：模型完整列表
+## 附录 A. 退出码与判定
 
-### 23.1 替换模型（13 种）
+一张表覆盖全部子命令，CI 作业不必再从若干章节的散文里推断某个退出码的含义。`2` 恒表示“命令无法开始工作”，`1` 表示“工作做了，答案是否定的”，`0` 表示命令完成了它被要求做的事。
+
+| 命令 | `0` | `1` | `2` |
+|---|---|---|---|
+| `generate` | 写出 XML；运行过的检查全部通过 | 配置检查失败；结构检查失败；语义检查失败；输出已存在且未加 `--force`；BEAST2 拒绝该模型 | 既无 `-o` 也无 `output.file`；要求了 `--beast2-validate` 而 BEAST2 不可触达且未加 `--allow-unvalidated` |
+| `quick` | 写出 XML；运行过的检查全部通过 | 配置、结构或语义检查失败；输出已存在且未加 `--force` | `--tree-prior` / `--subst-model` / `--clock-model` 取值非法（开工前即被拒绝） |
+| `diagnose` | 写出报告，**包括**含 error 级冲突的报告 | 配置读不出来；或加了 `--fail-on-conflict` 且报告中有 error 级冲突 | — |
+| `prior-summary` | TSV 写入 `--out` 或标准输出 | — | 样本轨迹读不出来；`--column` 指定的列不存在；轨迹里没有树高或节点年龄列 |
+| `validate` | 运行过的每一级都通过（不加 `--beast2` 时即结构检查这一级） | 某一级运行并拒绝了该文件 | 加了 `--beast2`、BEAST2 不可触达，且未加 `--allow-unvalidated` |
+| `methods` | 写出或打印 LaTeX | 配置读不出来 | — |
+| `fingerprint` | 打印标识符；给了 `-o` 时写出 JSON | 配置读不出来 | — |
+| `pipeline` | 写出工作流文件 | 配置读不出来，或模板无法生成 | — |
+| `list-models` | 打印模型列表 | — | — |
+| 任意命令 | — | — | 未给子命令（帮助文本写到标准错误），或参数非法 |
+
+**各项检查打印的判定语。** 每行以 `[OK]`、`[INFO]`、`[WARN]` 或 `[ERROR]` 开头，并写出检查名而不是编号：
+
+| 打印的判定语 | 含义 |
+|---|---|
+| `Config check passed` | YAML 与 FASTA 已读入，并通过解析期规则 |
+| `Structural check passed` | id、idref、先验与算子彼此一致 |
+| `Semantic check passed` | 至少比较了两个校准，且未发现不可能的配对 |
+| `Semantic check: nothing to compare` | 校准点少于两个，因此**没有**检查任何冲突；这不是通过 |
+| `unchecked` | 检测器无法判定该配对；它单独计数，永不报告为通过 |
+| `BEAST2 live validation passed` | BEAST2 解析了 XML，并对每个对象调用了 `initAndValidate()` |
+| `BEAST2 live validation unavailable` | 没找到 BEAST2 或 JDK 17；该 XML 只做了结构检查 |
+| `BEAST2 live validation failed` | BEAST2 解析了文件，但拒绝了该模型 |
+| `Level 1/2` / `Level 2/2` | `validate` 的两级：结构检查与 BEAST2 实机验证 |
+
+---
+
+## 附录 B. 模型完整列表
+
+### B.1 替换模型（13 种）
 
 **核苷酸模型（7 种）：** `jc69`、`hky`、`tn93`、`gtr`、`sym`、`tim`、`tvm`
 
 **氨基酸模型（6 种）：** `wag`、`jtt`、`dayhoff`、`blosum62`、`cprev`、`mtrev`
 
-### 23.2 时钟模型（4 种）
+### B.2 时钟模型（4 种）
 
 `strict`、`ucln`、`uce`、`rlc`
 
-### 23.3 树先验（8 种）
+### B.3 树先验（8 种）
 
 `yule`、`calibrated_yule`、`birth_death`、`coalescent_constant`、`coalescent_exponential`、`bayesian_skyline`、`ebsp`、`bd_skyline_serial`
 
-### 23.4 校准分布（11 种）
+### B.4 校准分布（11 种）
 
 `normal`、`lognormal`、`uniform`、`exponential`、`gamma`、`beta`、`laplace`、`inverse_gamma`、`one_on_x`、`poisson`、`chi_square`
 
-### 23.5 数据类型（2 种）
+### B.5 数据类型（2 种）
 
 `nucleotide`、`aminoacid`
 
-### 23.6 MCMC 类型（2 种）
+### B.6 MCMC 类型（2 种）
 
 `standard`、`nested_sampling`
 
-### 23.7 初始化策略（3 种）
+### B.7 初始化策略（3 种）
 
 `random`、`upgma`、`newick`
 
-### 23.8 校准方法（2 种）
+### B.8 校准方法（2 种）
 
 `mrca_prior`、`calibrated_yule`

@@ -12,8 +12,142 @@ Beast2Py is pre-1.0. Releases are published to PyPI as
 10.5281/zenodo.23088756, which always resolves to the latest archived version,
 with the per-version DOIs recorded in `CITATION.cff`. It is developed in the
 open at https://github.com/ZengZichao/Beast2Py. Version numbers follow SemVer,
-and a change to generated BEAST2 XML or to a validation gate is treated as a
+and a change to generated BEAST2 XML or to a validation check is treated as a
 change to observed behaviour even if no API changes.
+
+## [Unreleased]
+
+### Added
+
+- `beast2py prior-summary`, and `beast2py/trace.py` behind it: a tested reader for
+  BEAST2 trace logs. It addresses columns by header name (`Sample` or
+  `SampleRate`, and `mrca.age(<taxonset>)` resolved from a calibration name),
+  applies a burn-in by count or fraction, reports median / 95% highest-density
+  interval / initial-positive-sequence ESS / sample count per column, and with
+  `--reference` the shift of a leave-one-out scenario against the full
+  calibration set including the interval width ratio. It refuses a missing
+  column, a non-numeric cell, a ragged row, duplicated sample ids (a
+  concatenated file) and unequal chain lengths when pooling, and it labels a
+  low-ESS row rather than dropping it. The archived leave-one-out table is
+  recomputed from the raw logs by `tests/test_trace.py`, so every figure number
+  is reproducible from the traces. This is prior-only arithmetic: it estimates no
+  posterior, and both its help text and its output say so.
+- The semantic check now states its own boundary. `DETECTABLE_CHECKS`,
+  `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` in
+  `diagnostics.py` are the single source for what the static check decides and
+  what it cannot see (effective-marginal-prior distortion, posterior dominance,
+  MCMC non-convergence, insufficient data), rendered into the `generate`/`quick`
+  semantic-check line, the full `diagnose` listing and the HTML report, and
+  mirrored in both READMEs and both user manuals with the four-term vocabulary
+  (specified marginal prior / effective marginal prior / joint effective prior /
+  posterior).
+- `tests/test_disclosed_regressions.py`: a registry of every defect disclosed in
+  the release notes, each mapped to the tests that guard it, validated against
+  the collected suite so a renamed or deleted regression case fails the registry.
+- `.github/actions/setup-beast2`: the BEAST2 runtime install the CI integration
+  job had inline, now shared with the release path.
+
+### Changed
+
+- The checks print their names, not numbers: `[OK] Config check passed`,
+  `[OK] Structural check passed`, `[OK] Semantic check passed` and
+  `[OK] BEAST2 live validation passed`. This is a change to visible output, so
+  anything that matched the old numbered lines needs updating.
+- `generate --diagnose` now writes `diagnostics/report.html` next to the output,
+  together with the sensitivity XMLs, their manifest and the density plots. It
+  used to write nothing, which made the flag look like a no-op.
+- `diagnose` gains `--fail-on-conflict`: the command still exits 0 on a report
+  that contains an error-severity conflict, unless the flag is given. The whole
+  exit-code and verdict matrix is now Appendix A of both user manuals.
+- `generate --output` is optional and falls back to `output.file`; with neither,
+  the command exits 2 instead of inventing a name. `pipeline`, `methods` and
+  `fingerprint` accept the same `-o/--output` spelling.
+- Progress, warnings and errors go to standard error; data goes to standard
+  output. `beast2py methods > methods.tex` therefore captures LaTeX only, and
+  colour is used only when standard error is a terminal with `NO_COLOR` and
+  `CLICOLOR=0` unset.
+- `python -m beast2py` is the documented way to run without installing;
+  `beast2py.main` was never a supported module entry point.
+- The user documentation describes the software in the reader's language:
+  the four checks are called config check, structural check, semantic check and
+  BEAST2 live validation, and the feature groups are described as parity with
+  beautier, capabilities beautier lacks, and integrated diagnostics, instead of
+  numbered development labels.
+- `mcmc.store_every` counts generations and defaults to
+  `max(1, chain_length // 10)`; the manuals, the XML format guide and the
+  example comments said "logged samples" and quoted `// 10000`.
+
+- Repository maintenance: Dependabot's automated version-update PRs are disabled
+  (`.github/dependabot.yml` removed), and the contributor and security pages no
+  longer refer to it. The two `beast2_validate.sh` launchers are now committed
+  with the executable bit set.
+- The Release workflow requires a green suite before a tag is published, not
+  version strings alone: `build` now needs a `test` job that installs BEAST2,
+  runs the whole suite, and fails the release if any BEAST2 live-validation test
+  skipped for want of a runtime.
+- Documentation that described behaviour the code does not have: the English
+  manuals promised a warning when only the prior means of a nested pair disagree
+  (the detector reports an error only when the parent's interval is wholly
+  younger, and deliberately not otherwise), and both manuals told readers to run
+  a short chain and compare "tree-height posteriors" for the leave-one-out
+  design. Those chains sample from the prior; the wording now says so and asks
+  for a stated ESS criterion instead of an assumed-adequate chain length.
+- The similarity report ships no threshold at all: the old
+  `OVERLAP_RATIO_THRESHOLD = 0.15` / `OVERLAP_DISTANCE_THRESHOLD = 2.0` class
+  constants are gone rather than kept as "historical names", and the manual and
+  example configuration no longer show 0.15 as if it were a value with meaning.
+
+### Fixed
+
+- Documentation and examples that disagreed with the code: the fingerprint
+  sample showed eleven keys (only `generate --fingerprint` writes `xml_digest`),
+  the manuals advertised a `pip install -e ".[xml]"` extra that does not exist,
+  the quick-start block ran `prior-summary` on log files the repository does not
+  ship, the tutorial used `calibrations.yaml` before telling the reader to
+  create it, the README linked to relative paths that break on PyPI, and the
+  capability matrix cited BEAST2 logs without saying where they live or how to
+  regenerate them.
+- Release metadata is consistent at 0.2.1: `CITATION.cff` version and DOI
+  (10.5281/zenodo.24339566), the README citation block, the Zenodo notes and the
+  README/docs version strings. The changelog's `Unreleased` section sits above
+  the released sections again.
+- The example data statement now says what is true: taxon names and sequence
+  lengths come from `Primates.nex`, the sequences themselves are randomly
+  generated, and the alignments are not published empirical data.
+
+- The CI lint check was red before any of this: the tree carried findings that
+  `black --check .` and `flake8 beast2py tests` reject (unused imports, two
+  locals computed and never read, lines over the 100-character limit), and the
+  mypy ratchet sat at `MYPY_BASELINE: 20` while `mypy` reported 32 errors, so
+  every run failed and the ratchet guarded nothing. The backlog is cleared --
+  including `Optional` taxon sets compared with `<` and `&`, a stale `Optional`
+  return on `_parse_calibration` (which always returns or raises), a `str`
+  parameter rebound to `Path`, `plt.cm.tab10` outside the stubs and a
+  heterogeneous parameter-range table -- and the baseline is now 0, with a test
+  that fails if it is raised again.
+- `use_originate` on a `CalibratedYule` point now has tests: `forParent="true"`
+  is asserted in the emitted XML, the crown/stem truth table covers all sixteen
+  combinations of node reading against taxon-set relation, and a stem reading of
+  the root is refused by both builders.
+- The READMEs recomputed their test counts from the collected suite, and a guard
+  now fails if a documented count stops matching `pytest --collect-only`.
+- The provenance placeholder check that lived only in the submission bundle's
+  `verify.py` is now part of the suite: every calibration in `examples/` must
+  carry a card with an allowed `source`, a `calibration_type`, notes long enough
+  to explain how the boundary became the prior, and a DOI-bearing reference; no
+  formal example may contain `TBD`, `placeholder` or `no source consulted`.
+- Zenodo failed to archive v0.1.2 ("Extra metadata load failed"): the audit
+  batch had moved `.zenodo.json`'s licence to the compound SPDX expression
+  `MIT AND LGPL-2.1-only`, but Zenodo's licence vocabulary lists single
+  licences only -- the expression is fine in text fields, not as the licence
+  id. The archive metadata declares the package's own MIT licence in
+  `license.id` again (the value v0.1.1 archived successfully with) and carries
+  the full compound in `notes` as well as `description`; the release-integrity
+  guard pins that arrangement and documents the constraint instead of
+  rejecting the bare id. PyPI and the GitHub release are unaffected. The
+  v0.1.2 record was published directly under the concept record as
+  [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749) and is
+  recorded in `CITATION.cff`.
 
 ## [0.2.1] - 2026-11-18
 
@@ -147,94 +281,6 @@ change to observed behaviour even if no API changes.
 - Birth-death supports `conditional_on_root`.
 - The distribution-usage warning no longer treats a soft minimum prior as an
   error when its upper tail extends beyond the fossil's age bracket.
-
-## [Unreleased]
-
-### Added
-
-- `beast2py prior-summary`, and `beast2py/trace.py` behind it: a tested reader for
-  BEAST2 trace logs. It addresses columns by header name (`Sample` or
-  `SampleRate`, and `mrca.age(<taxonset>)` resolved from a calibration name),
-  applies a burn-in by count or fraction, reports median / 95% highest-density
-  interval / initial-positive-sequence ESS / sample count per column, and with
-  `--reference` the shift of a leave-one-out scenario against the full
-  calibration set including the interval width ratio. It refuses a missing
-  column, a non-numeric cell, a ragged row, duplicated sample ids (a
-  concatenated file) and unequal chain lengths when pooling, and it labels a
-  low-ESS row rather than dropping it. The archived leave-one-out table is
-  recomputed from the raw logs by `tests/test_trace.py`, so every figure number
-  is reproducible from the traces. This is prior-only arithmetic: it estimates no
-  posterior, and both its help text and its output say so.
-- Gate 2 now states its own boundary. `DETECTABLE_CHECKS`,
-  `NOT_DETECTABLE_CHECKS`, `NOT_DETECTABLE_LABELS` and `PRIOR_LAYERS` in
-  `diagnostics.py` are the single source for what the static gate decides and
-  what it cannot see (effective-marginal-prior distortion, posterior dominance,
-  MCMC non-convergence, insufficient data), rendered into the `generate`/`quick`
-  Gate 2 line, the full `diagnose` listing and the HTML report, and mirrored in
-  both READMEs and both user manuals with the four-term vocabulary (specified
-  marginal prior / effective marginal prior / joint effective prior / posterior).
-- `tests/test_disclosed_regressions.py`: a registry of every defect disclosed in
-  the release notes, each mapped to the tests that guard it, validated against
-  the collected suite so a renamed or deleted regression case fails the registry.
-- `.github/actions/setup-beast2`: the BEAST2 runtime install the CI integration
-  job had inline, now shared with the release path.
-
-### Changed
-
-- Repository maintenance: Dependabot's automated version-update PRs are disabled
-  (`.github/dependabot.yml` removed), and the contributor and security pages no
-  longer refer to it. The two `beast2_validate.sh` launchers are now committed
-  with the executable bit set.
-- The Release workflow gates a tag on the suite, not on version strings alone:
-  `build` now needs a `test` job that installs BEAST2, runs the whole suite, and
-  fails the release if any Gate 3 test skipped for want of a runtime.
-- Documentation that described behaviour the code does not have: the English
-  manuals promised a warning when only the prior means of a nested pair disagree
-  (the detector reports an error only when the parent's interval is wholly
-  younger, and deliberately not otherwise), and both manuals told readers to run
-  a short chain and compare "tree-height posteriors" for the leave-one-out
-  design. Those chains sample from the prior; the wording now says so and asks
-  for a stated ESS criterion instead of an assumed-adequate chain length.
-- The similarity report ships no threshold at all: the old
-  `OVERLAP_RATIO_THRESHOLD = 0.15` / `OVERLAP_DISTANCE_THRESHOLD = 2.0` class
-  constants are gone rather than kept as "historical names", and the manual and
-  example configuration no longer show 0.15 as if it were a value with meaning.
-
-### Fixed
-
-- The CI lint gate was red before any of this: the tree carried findings that
-  `black --check .` and `flake8 beast2py tests` reject (unused imports, two
-  locals computed and never read, lines over the 100-character limit), and the
-  mypy ratchet sat at `MYPY_BASELINE: 20` while `mypy` reported 32 errors, so
-  every run failed and the ratchet guarded nothing. The backlog is cleared --
-  including `Optional` taxon sets compared with `<` and `&`, a stale `Optional`
-  return on `_parse_calibration` (which always returns or raises), a `str`
-  parameter rebound to `Path`, `plt.cm.tab10` outside the stubs and a
-  heterogeneous parameter-range table -- and the baseline is now 0, with a test
-  that fails if it is raised again.
-- `use_originate` on a `CalibratedYule` point now has tests: `forParent="true"`
-  is asserted in the emitted XML, the crown/stem truth table covers all sixteen
-  combinations of node reading against taxon-set relation, and a stem reading of
-  the root is refused by both builders.
-- The READMEs recomputed their test counts from the collected suite, and a guard
-  now fails if a documented count stops matching `pytest --collect-only`.
-- The provenance placeholder check that lived only in the submission bundle's
-  `verify.py` is now part of the suite: every calibration in `examples/` must
-  carry a card with an allowed `source`, a `calibration_type`, notes long enough
-  to explain how the boundary became the prior, and a DOI-bearing reference; no
-  formal example may contain `TBD`, `placeholder` or `no source consulted`.
-- Zenodo failed to archive v0.1.2 ("Extra metadata load failed"): the audit
-  batch had moved `.zenodo.json`'s licence to the compound SPDX expression
-  `MIT AND LGPL-2.1-only`, but Zenodo's licence vocabulary lists single
-  licences only -- the expression is fine in text fields, not as the licence
-  id. The archive metadata declares the package's own MIT licence in
-  `license.id` again (the value v0.1.1 archived successfully with) and carries
-  the full compound in `notes` as well as `description`; the release-integrity
-  guard pins that arrangement and documents the constraint instead of
-  rejecting the bare id. PyPI and the GitHub release are unaffected. The
-  v0.1.2 record was published directly under the concept record as
-  [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749) and is
-  recorded in `CITATION.cff`.
 
 ## [0.1.2] - 2026-10-18
 

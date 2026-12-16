@@ -3,15 +3,16 @@
 Provides subcommands for generating BEAST2 XML, running calibration diagnostics,
 validating XML, generating methods descriptions, and creating pipeline files.
 
-Four numbered checks guard a generated file, and the printed output uses that
-numbering: Gate 0 is the parse-time provenance and character validation of the
-input, Gates 1 to 3 are the generation gates (structural checks, calibration
-conflicts, and the optional BEAST2 parse plus model initialisation) that must
-all pass before anything is written. ``generate`` and ``quick`` print Gate 0 and
-then Gate 1/3 to Gate 3/3; ``validate`` keeps its two-level wording but names
-the gate each level maps onto, since it reads an XML file and so has no Gate 0
-input question and no configuration to re-run Gate 2 against. The scheme, and
-why the denominators stay "/3", are set out next to the ``GATE_0`` constant.
+Four checks guard a generated file, and each user-visible line names the check
+rather than a bare number: the config check (parse-time provenance and
+alignment character validation) plus the three generation checks -- structural
+checks, calibration conflicts ("semantic check"), and the optional BEAST2 parse
+plus model initialisation ("BEAST2 live validation") -- that must all pass
+before anything is written. ``generate`` and ``quick`` print the config check
+and then the three generation checks; ``validate`` keeps its two-level wording
+but names the check each level maps onto, since it reads an XML file and so has
+no input question and no configuration to re-run the semantic check against.
+The mapping is set out next to the ``GATE_0`` constant.
 
 Usage:
     beast2py generate --config config.yaml --output output.xml
@@ -53,24 +54,57 @@ from .sequence import SequenceReader
 
 
 class Colors:
-    """ANSI color codes for terminal output."""
+    """ANSI color codes for terminal output.
 
-    RED = "\033[91m"
-    GREEN = "\033[92m"
-    YELLOW = "\033[93m"
-    BLUE = "\033[94m"
-    BOLD = "\033[1m"
-    RESET = "\033[0m"
+    The codes used to be emitted unconditionally, so redirecting the output to
+    a file or a pipe produced escape sequences in the captured text. They are
+    now blanked unless *stderr* -- the stream the log lines go to -- is a
+    terminal, and ``NO_COLOR`` (per the no-color.org convention: present and
+    non-empty) or ``CLICOLOR=0`` disables them as well.
+    """
+
+    RED = ""
+    GREEN = ""
+    YELLOW = ""
+    BLUE = ""
+    BOLD = ""
+    RESET = ""
+
+
+def _use_color() -> bool:
+    """Decide once whether ANSI colour is appropriate for this process.
+
+    Returns:
+        True when stderr is a TTY and neither ``NO_COLOR`` nor ``CLICOLOR=0``
+        asks for plain text.
+    """
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("CLICOLOR") == "0":
+        return False
+    try:
+        return bool(sys.stderr.isatty())
+    except (AttributeError, ValueError):  # pragma: no cover - exotic streams
+        return False
+
+
+if _use_color():  # pragma: no branch - one of the two paths is taken once
+    Colors.RED = "\033[91m"
+    Colors.GREEN = "\033[92m"
+    Colors.YELLOW = "\033[93m"
+    Colors.BLUE = "\033[94m"
+    Colors.BOLD = "\033[1m"
+    Colors.RESET = "\033[0m"
 
 
 def _info(msg: str) -> None:
-    """Print an info message."""
-    print(f"{Colors.BLUE}[INFO]{Colors.RESET} {msg}")
+    """Print an info message to stderr (logs never mix with data output)."""
+    print(f"{Colors.BLUE}[INFO]{Colors.RESET} {msg}", file=sys.stderr)
 
 
 def _success(msg: str) -> None:
-    """Print a success message."""
-    print(f"{Colors.GREEN}[OK]{Colors.RESET} {msg}")
+    """Print a success message to stderr."""
+    print(f"{Colors.GREEN}[OK]{Colors.RESET} {msg}", file=sys.stderr)
 
 
 def _warn(msg: str) -> None:
@@ -84,9 +118,29 @@ def _error(msg: str) -> None:
 
 
 def _verbose(msg: str, verbose: bool) -> None:
-    """Print a verbose message if verbose mode is enabled."""
+    """Print a verbose message to stderr if verbose mode is enabled."""
     if verbose:
-        print(f"  {Colors.BOLD}[verbose]{Colors.RESET} {msg}")
+        print(f"  {Colors.BOLD}[verbose]{Colors.RESET} {msg}", file=sys.stderr)
+
+
+def _debug_enabled(args: Optional[argparse.Namespace] = None) -> bool:
+    """Return True when a full traceback should be printed.
+
+    A traceback is a developer aid, not a user-facing error message: the CLI
+    used to print one for every unexpected exception, which buried the one-line
+    explanation and made ordinary configuration mistakes look like crashes.
+    ``--debug`` (or ``BEAST2PY_DEBUG=1``) restores it on request.
+
+    Args:
+        args: Parsed arguments, when available.
+
+    Returns:
+        True when debug output was requested.
+    """
+    if args is not None and getattr(args, "debug", False):
+        return True
+    value = os.environ.get("BEAST2PY_DEBUG", "")
+    return value.strip().lower() not in ("", "0", "false", "no")
 
 
 # ============================================================================
@@ -104,20 +158,26 @@ def _verbose(msg: str, verbose: bool) -> None:
 #   Gate 2  calibration conflict detection.
 #   Gate 3  the optional BEAST2 parse plus model initialisation.
 #
-# Gate 0 runs before an XML string exists, so it is not one of the three
-# *generation* gates, and the printed denominators for Gates 1 to 3 therefore
-# stay "/3" instead of becoming "/4". Gate 0 says so in its own label --
-# ``GATE_0`` below -- which is the least invasive way to make the two series
-# unambiguous: no gate line that the manuals already quote had to move, and the
-# reader of a transcript sees "Gate 0 (parse-time, before the 3 generation
-# gates)" followed by "Gate 1/3", "Gate 2/3", "Gate 3/3".
+# The printed labels name what each check decides instead of printing a bare
+# number: "Gate 2/3 passed" is opaque unless the reader already knows the
+# scheme, and the two series (0-3 inside a run, 1/2 inside ``validate``) made it
+# worse. Internal identifiers keep the Gate numbering -- it is the cheapest way
+# to talk about the code -- while everything a user reads says which question
+# was answered:
 #
-# ``validate`` keeps its own two-level vocabulary, because it reads an XML file
-# rather than a YAML input and so has no Gate 0 to run: its well-formedness
-# check lives inside Level 1. Its lines print the mapping explicitly --
-# "Level 1/2 (Gate 1, ...)" and "Level 2/2 (Gate 3, ...)" -- so a validate log
-# and a generate log can be lined up against the same four checks.
-GATE_0 = "Gate 0 (parse-time, before the 3 generation gates)"
+#   Gate 0 -> "Config check"            (YAML + alignment, before any XML)
+#   Gate 1 -> "Structural check"        (ids, idrefs, priors, operators)
+#   Gate 2 -> "Semantic check"          (calibration conflicts)
+#   Gate 3 -> "BEAST2 live validation"  (parse + initAndValidate)
+#
+# ``validate`` keeps its two-level vocabulary because it reads an XML file
+# rather than a YAML input and so has no config check to run: its
+# well-formedness check lives inside Level 1, and each level names the
+# generation check it maps onto.
+GATE_0 = "Config check"
+GATE_1 = "Structural check"
+GATE_2 = "Semantic check"
+GATE_3 = "BEAST2 live validation"
 
 
 def _gate_0_passed(scope: str) -> None:
@@ -195,7 +255,11 @@ def _validate_and_write(
     Returns:
         ``0`` when everything that ran passed, ``2`` when Gate 3 was asked for
         but BEAST2 could not be reached and ``--allow-unvalidated`` was not
-        given, and ``1`` for any other failure.
+        given, ``3`` when BEAST2 looked at the model and rejected it, and ``1``
+        for any other failure. The CLI folds ``3`` into ``1`` (both mean "this
+        file was not written and the model is wrong"); the Python API keeps them
+        apart so it can raise :class:`~beast2py.api.Beast2ValidationError`
+        instead of a generic ``ValueError``.
     """
     out_path = Path(output_path)
 
@@ -212,14 +276,14 @@ def _validate_and_write(
 
     result = XMLValidator.validate(xml_str, config=config)
     if result.errors:
-        _error("Gate 1/3 structural checks failed:")
+        _error(f"{GATE_1} failed:")
         for err in result.errors:
             _error(f"  {err}")
         return 1
     for warning in result.warnings:
         _warn(f"  {warning}")
-    _success("Gate 1/3 passed: Beast2Py structural checks (ids, idrefs, priors, operators).")
-    _verbose(f"Gate 1: {len(result.errors)} errors, {len(result.warnings)} warnings", verbose)
+    _success(f"{GATE_1} passed: ids, idrefs, priors and operators are consistent.")
+    _verbose(f"{GATE_1}: {len(result.errors)} errors, {len(result.warnings)} warnings", verbose)
 
     # --- Gate 2: structural calibration conflicts ---
     from .diagnostics import ConflictDetector, NOT_DETECTABLE_LABELS
@@ -252,7 +316,7 @@ def _validate_and_write(
             f"{conflict.calibration_b}: {conflict.description}"
         )
     if hard:
-        _error(f"Gate 2/3 failed: {len(hard)} calibration conflict(s):")
+        _error(f"{GATE_2} failed: {len(hard)} calibration conflict(s):")
         for conflict in hard:
             _error(
                 f"  [{conflict.conflict_type}] {conflict.calibration_a} <-> "
@@ -261,25 +325,33 @@ def _validate_and_write(
             if conflict.recommendation:
                 _error(f"    -> {conflict.recommendation}")
         return 1
-    _success(
-        "Gate 2/3 passed: no contradictory structural calibration conflicts "
-        f"({counts['pairs']} pairs assessed: {counts['checked']} checked, "
-        f"{counts['unchecked']} unchecked, {counts['not_applicable']} without an "
-        "applicable relation). Unchecked pairs are not passes; prior similarity "
-        "is descriptive and does not block this gate."
-    )
+    if counts["pairs"] == 0:
+        # Zero comparisons is neither a pass nor a failure. Printing
+        # "Semantic check passed (0 pairs assessed)" gave a green tick to a check that
+        # had no work to do, which is the easiest kind of green to over-read.
+        _info(
+            f"{GATE_2}: nothing to compare ({len(config.calibrations)} calibration "
+            f"point(s); the pair rules need at least 2). No structural conflict was "
+            f"checked, so this is not a pass."
+        )
+    else:
+        _success(
+            f"{GATE_2} passed: no contradictory structural calibration conflicts "
+            f"({counts['pairs']} pairs assessed: {counts['checked']} checked, "
+            f"{counts['unchecked']} unchecked, {counts['not_applicable']} without an "
+            "applicable relation). Unchecked pairs are not passes; prior similarity "
+            "is descriptive and does not block this gate."
+        )
     # A green static gate is the easiest thing in the pipeline to over-read, so
     # its boundary is printed with it rather than left to the manual.
     _info(
-        "Gate 2 checks the specified marginal priors and their taxon sets only. "
+        f"{GATE_2} reads the specified marginal priors and their taxon sets only. "
         "It cannot rule out: " + "; ".join(NOT_DETECTABLE_LABELS) + "."
     )
 
-    add_ons = [
-        name
-        for prefix, name in (("bdsky.", "bdsky"), ("nestedsampling.", "nested-sampling"))
-        if prefix in xml_str
-    ]
+    from .xml_writer import required_packages
+
+    add_ons = required_packages(xml_str)
     if add_ons:
         _warn(
             "This XML requires BEAST2 add-on package(s): "
@@ -293,7 +365,7 @@ def _validate_and_write(
     if beast2_validate:
         import tempfile
 
-        _info("Gate 3/3: validating with BEAST2 (parse + initialise)...")
+        _info(f"{GATE_3}: parsing and initialising the model with BEAST2...")
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
             "w", suffix=".xml", dir=str(out_path.parent), delete=False, encoding="utf-8"
@@ -308,7 +380,7 @@ def _validate_and_write(
             Path(probe_path).unlink(missing_ok=True)
         if status == "unavailable":
             message = (
-                "Gate 3/3 unavailable: no BEAST2 installation was found, so the model was "
+                f"{GATE_3} unavailable: no BEAST2 installation was found, so the model was "
                 "checked structurally only. Install BEAST2 v2.7.x (or pass --beast2-path, "
                 "or set BEAST2_JAR) before treating this XML as BEAST2-verified; pass "
                 "--allow-unvalidated to write the file anyway."
@@ -320,11 +392,13 @@ def _validate_and_write(
             _warn(message)
             print(output.strip())
         elif not success:
-            _error("Gate 3/3 failed: BEAST2 rejected the model.")
+            _error(f"{GATE_3} failed: BEAST2 rejected the model.")
             print(output.strip())
-            return 1
+            # 3, not 1: the API has to be able to tell "BEAST2 said no" from
+            # "a Beast2Py check said no", and the CLI folds both into exit 1.
+            return 3
         else:
-            _success("Gate 3/3 passed: BEAST2 parsed and initialised the model.")
+            _success(f"{GATE_3} passed: BEAST2 parsed and initialised the model.")
 
     # --- All gates that ran have passed: write ---
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -350,7 +424,6 @@ def cmd_generate(args: argparse.Namespace) -> int:
     """
     verbose = args.verbose
     config_path = args.config
-    output_path = args.output
 
     _info(f"Reading configuration: {config_path}")
     try:
@@ -363,6 +436,20 @@ def cmd_generate(args: argparse.Namespace) -> int:
         _error(f"File not found: {e}")
         return 1
     _gate_0_passed("calibration provenance and alignment characters")
+
+    # `-o` and `output.file` are two ways to name the same thing. Requiring
+    # `-o` reported a missing flag before it reported a broken configuration;
+    # falling back to a hard-coded "output.xml" would silently write a file the
+    # author never named. Take either, and refuse only when neither exists.
+    output_path = args.output or config.metadata.get("output_file")
+    if not output_path:
+        _error(
+            "No output path: pass -o/--output on the command line, or declare "
+            "output.file in the configuration. Beast2Py does not invent a file "
+            "name, because writing one the author never named is how an "
+            "analysis gets mistaken for another."
+        )
+        return 2
 
     _verbose(f"Analysis: {config.metadata.get('analysis_name', 'N/A')}", verbose)
     _verbose(f"Partitions: {len(config.partitions)}", verbose)
@@ -383,10 +470,33 @@ def cmd_generate(args: argparse.Namespace) -> int:
     try:
         writer = XMLWriter(config)
         xml_str = writer.generate_xml()
-    except ValueError as e:
-        # e.g. cyclic/invalid partition links detected while assembling models
-        _error(f"Model assembly error: {e}")
+    except ConfigError as e:
+        _error(f"{GATE_0} failed: Configuration error: {e}")
         return 1
+    except Exception as e:
+        # Assembly can fail on something other than a ValueError (a KeyError,
+        # a TypeError from an unexpected value, an OSError while reading an
+        # input). The boundary used to catch only ValueError, so every other
+        # failure escaped to main() and printed a traceback. One readable line
+        # -- with the exception type, so the bug is still identifiable -- and
+        # the traceback only under --debug.
+        _error(f"Model assembly failed: {type(e).__name__}: {e}")
+        if _debug_enabled(args):
+            import traceback
+
+            traceback.print_exc()
+        return 1
+
+    if verbose:
+        # Disclose the priors the writer supplied, so a run that relies on them
+        # says so instead of leaving them to be found in the XML body.
+        supplied = writer.default_priors
+        _verbose(
+            "Default priors supplied for: "
+            + (", ".join(sorted(supplied)) if supplied else "(none)")
+            + ". They are also listed in the XML header comment.",
+            verbose,
+        )
 
     # Validate, then write only if every gate that ran has passed
     status = _validate_and_write(
@@ -400,7 +510,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
         verbose=verbose,
     )
     if status != 0:
-        return status
+        # 3 means "BEAST2 rejected the model"; on the command line that is an
+        # ordinary failure (1), and only the Python API distinguishes them.
+        return 1 if status == 3 else status
 
     # Optional: Flag reproducibility siblings that are about to go stale: an overwritten
     # XML with an untouched .fingerprint.json / .methods.tex on disk mixes two
@@ -439,11 +551,18 @@ def cmd_generate(args: argparse.Namespace) -> int:
     # Optional: Diagnostics
     if args.diagnose:
         _info("Running calibration diagnostics...")
+        diagnostics_dir = Path(output_path).parent / "diagnostics"
+        # Render the same HTML report `beast2py diagnose` produces, through the
+        # same ReportGenerator, so the tutorial's "produce the report" holds.
+        # It lands beside the other diagnostics artefacts rather than next to
+        # the XML, so `generate --diagnose` and `diagnose --report` cannot
+        # overwrite each other's file unless the user points them at one path.
         _run_diagnostics(
             config,
-            output_dir=str(Path(output_path).parent / "diagnostics"),
+            output_dir=str(diagnostics_dir),
             run_sensitivity=True,
             run_visualization=True,
+            report_path=str(diagnostics_dir / "report.html"),
             verbose=verbose,
         )
 
@@ -486,7 +605,7 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
     report_path = args.report
     output_dir = args.sensitivity_xml_dir or str(Path(report_path).parent / "diagnostics")
 
-    _run_diagnostics(
+    has_error = _run_diagnostics(
         config,
         output_dir=output_dir,
         run_sensitivity=args.sensitivity,
@@ -494,6 +613,18 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
         report_path=report_path,
         verbose=verbose,
     )
+
+    if has_error and getattr(args, "fail_on_conflict", False):
+        # Opt-in: `diagnose` is a reporting command, so its default exit code
+        # stays 0 even when it reports an error-severity conflict. CI that wants
+        # the report to gate a run passes this flag (exit 1, the same code
+        # `generate` uses for a Gate 2 failure; 2 stays reserved for setup
+        # errors).
+        _error(
+            "The semantic check (calibration conflicts) found error-severity conflicts; "
+            "--fail-on-conflict turns that into exit code 1."
+        )
+        return 1
 
     _success("Diagnostics complete!")
     return 0
@@ -506,9 +637,22 @@ def _run_diagnostics(
     run_visualization: bool,
     report_path: Optional[str] = None,
     verbose: bool = False,
-) -> None:
-    """Run the diagnostic workflow and print results."""
-    from .diagnostics import DiagnosticEngine, ReportGenerator, gate2_scope_lines
+) -> bool:
+    """Run the diagnostic workflow and print results.
+
+    Args:
+        config: The parsed configuration.
+        output_dir: Directory for sensitivity XMLs and plots.
+        run_sensitivity: Whether to emit leave-one-out XMLs.
+        run_visualization: Whether to draw the distribution plot.
+        report_path: Optional HTML report destination.
+        verbose: Print per-section detail.
+
+    Returns:
+        True when at least one ``severity="error"`` conflict was reported, so
+        the caller can decide whether that should be its exit code.
+    """
+    from .diagnostics import DiagnosticEngine, ReportGenerator, semantic_check_scope_lines
 
     _info("Running diagnostic engine...")
     report = DiagnosticEngine.run(
@@ -559,7 +703,7 @@ def _run_diagnostics(
             f"{len(similarity)} pair(s) have similar specified marginal priors. "
             "This is descriptive only: independent clades may legitimately share "
             "a similar age prior; it is not evidence of redundancy, is not a "
-            "conflict, and does not block Gate 2."
+            "conflict, and does not block the semantic check."
         )
         for c in similarity:
             print(f"  · [prior_similarity] {c.calibration_a} ↔ {c.calibration_b}")
@@ -567,7 +711,7 @@ def _run_diagnostics(
 
     # The report is where a reader decides what the green marks mean, so the
     # gate's boundary is stated in full here, not only in the manual.
-    for line in gate2_scope_lines():
+    for line in semantic_check_scope_lines():
         print(line)
 
     # Print sensitivity info
@@ -596,6 +740,8 @@ def _run_diagnostics(
         _success(f"Report written to: {report_path}")
 
     _verbose(f"Summaries: {len(report.summaries)} calibration points", verbose)
+
+    return any(c.severity == "error" for c in report.conflicts)
 
 
 # ============================================================================
@@ -926,8 +1072,21 @@ def cmd_quick(args: argparse.Namespace) -> int:
     _info("Generating BEAST2 XML...")
     from .xml_writer import XMLWriter
 
-    writer = XMLWriter(config)
-    xml_str = writer.generate_xml()
+    try:
+        writer = XMLWriter(config)
+        xml_str = writer.generate_xml()
+    except ConfigError as e:
+        _error(f"{GATE_0} failed: Configuration error: {e}")
+        return 1
+    except Exception as e:
+        # Same boundary as cmd_generate: one readable line, traceback only
+        # under --debug / BEAST2PY_DEBUG.
+        _error(f"Model assembly failed: {type(e).__name__}: {e}")
+        if _debug_enabled(args):
+            import traceback
+
+            traceback.print_exc()
+        return 1
 
     status = _validate_and_write(
         xml_str,
@@ -937,7 +1096,7 @@ def cmd_quick(args: argparse.Namespace) -> int:
         verbose=verbose,
     )
     if status != 0:
-        return status
+        return 1 if status == 3 else status
 
     _success("Done!")
     return 0
@@ -1068,7 +1227,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
     result = XMLValidator.validate_file(xml_path)
 
     if result.errors:
-        _error(f"Level 1/2 (Gate 1, structural checks) failed with {len(result.errors)} error(s):")
+        _error(f"Level 1/2 ({GATE_1}) failed with {len(result.errors)} error(s):")
         for err in result.errors:
             _error(f"  {err}")
         if any(err.startswith("XML entity expansion is not allowed") for err in result.errors):
@@ -1082,8 +1241,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
             return 1
     else:
         _success(
-            "Level 1/2 passed (Gate 1, structural checks): "
-            "ids, idrefs, priors, bounds and XML well-formedness."
+            f"Level 1/2 passed ({GATE_1}): " "ids, idrefs, priors, bounds and XML well-formedness."
         )
 
     if result.warnings:
@@ -1094,17 +1252,17 @@ def cmd_validate(args: argparse.Namespace) -> int:
     # BEAST2 validation
     if args.beast2:
         _info(
-            "Level 2/2 (Gate 3, BEAST2 parse + model initialisation): running BEAST2 on this "
-            "file. Gate 2, calibration conflicts, is not re-checked here: it needs the YAML "
+            f"Level 2/2 ({GATE_3}): running BEAST2 on this file. The semantic check "
+            "(calibration conflicts) is not re-checked here: it needs the YAML "
             "configuration that produced the XML."
         )
         beast2_path = args.beast2_path or "beast"
         success, output, status = XMLValidator.beast2_validation_status(xml_path, beast2_path)
         if status == "unavailable":
             message = (
-                "Level 2/2 not run (Gate 3, BEAST2 parse + model initialisation): the parse "
-                "gate could not be started, because no BEAST2 installation or validator "
-                "launcher was found. This XML has been checked structurally only, and has "
+                f"Level 2/2 not run ({GATE_3}): the check could not be started, because no "
+                "BEAST2 installation or validator launcher was found. This XML has been "
+                "checked structurally only, and has "
                 "NOT been verified by BEAST2; install BEAST2 v2.7.x (or pass --beast2-path, "
                 "or set BEAST2_JAR), or run again with --allow-unvalidated to accept a "
                 "structural-only report. The same refusal makes generate exit 2."
@@ -1123,14 +1281,14 @@ def cmd_validate(args: argparse.Namespace) -> int:
                 print(detail)
         elif success:
             _success(
-                "Level 2/2 passed (Gate 3): BEAST2 parsed the XML and initialised "
+                f"Level 2/2 passed ({GATE_3}): BEAST2 parsed the XML and initialised "
                 "every object (initAndValidate). This is a parse and object-"
                 "initialisation check only: it does not guarantee a runnable "
                 "finite-density initial state, which BEAST2 only establishes "
                 "inside MCMC.run."
             )
         else:
-            _error("Level 2/2 failed (Gate 3): BEAST2 rejected the model:")
+            _error(f"Level 2/2 failed ({GATE_3}): BEAST2 rejected the model:")
             print(output)
             return 1
 
@@ -1385,6 +1543,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="version",
         version=f"Beast2Py v{__version__}",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help=(
+            "Print a full traceback for unexpected errors (or set BEAST2PY_DEBUG=1). "
+            "Without it, an unexpected failure is reported as a single line."
+        ),
+    )
 
     subparsers = parser.add_subparsers(
         dest="command",
@@ -1400,7 +1566,15 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_gen.add_argument("-c", "--config", required=True, help="YAML configuration file path")
-    p_gen.add_argument("-o", "--output", required=True, help="Output XML file path")
+    p_gen.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help=(
+            "Output XML file path (default: output.file from the configuration). "
+            "If neither is given, the command exits 2 instead of inventing a name."
+        ),
+    )
     p_gen.add_argument(
         "--diagnose",
         action="store_true",
@@ -1420,7 +1594,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--beast2-validate",
         action="store_true",
         dest="beast2_validate",
-        help="Run Gate 3, the BEAST2 parse + model initialisation check, before writing",
+        help=f"Run the BEAST2 live validation ({GATE_3}) before writing",
     )
     p_gen.add_argument(
         "--beast2-path",
@@ -1436,7 +1610,8 @@ def build_parser() -> argparse.ArgumentParser:
         "installed. By default that case exits 2 and writes nothing, so a CI "
         "job cannot turn 'BEAST2 missing' into a green run. The flag of the "
         "same name on the validate subcommand is the identical exemption for "
-        "the identical refusal: both stop Gate 3 from being reported as a pass.",
+        "the identical refusal: both stop an unavailable BEAST2 check from "
+        "being reported as a pass.",
     )
     p_gen.add_argument(
         "--force",
@@ -1474,6 +1649,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         dest="sensitivity_xml_dir",
         help="Output directory for sensitivity XMLs (default: <report_dir>/diagnostics)",
+    )
+    p_diag.add_argument(
+        "--fail-on-conflict",
+        action="store_true",
+        dest="fail_on_conflict",
+        help=(
+            "Exit 1 when an error-severity calibration conflict is reported. Off by "
+            "default: `diagnose` is a reporting command, so it exits 0 even when the "
+            "report contains an error. Exit code 2 stays reserved for setup errors."
+        ),
     )
     p_diag.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
     p_diag.set_defaults(func=cmd_diagnose)
@@ -1576,18 +1761,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--tree-prior",
         default="yule",
         dest="tree_prior",
+        type=str.lower,
+        choices=sorted(ConfigParser.VALID_TREE_PRIORS),
         help="Tree prior type (default: yule)",
     )
     p_quick.add_argument(
         "--subst-model",
         default="hky",
         dest="subst_model",
+        type=str.lower,
+        choices=sorted(ConfigParser.VALID_SUBSTITUTION_MODELS),
         help="Substitution model (default: hky)",
     )
     p_quick.add_argument(
         "--clock-model",
         default="strict",
         dest="clock_model",
+        type=str.lower,
+        choices=sorted(ConfigParser.VALID_CLOCK_MODELS),
         help="Clock model (default: strict)",
     )
     p_quick.add_argument(
@@ -1638,11 +1829,11 @@ def build_parser() -> argparse.ArgumentParser:
             "also parsed and initialised by BEAST2 v2.7.x, and if BEAST2 cannot be "
             "reached the command exits 2 rather than reporting a verdict it never "
             "obtained -- use --allow-unvalidated to accept a structural-only report "
-            "in that case. The two levels map onto generate's gates and are printed "
-            "with that mapping: Level 1/2 is Gate 1 (structural), Level 2/2 is "
-            "Gate 3 (BEAST2 parse + model initialisation); Gate 2, calibration "
-            "conflicts, needs the YAML configuration and is not re-derived from the "
-            "XML, and Gate 0, the parse-time input checks, has no counterpart for a "
+            "in that case. The two levels map onto generate's checks and are printed "
+            "with that mapping: Level 1/2 is the structural check, Level 2/2 is "
+            "BEAST2 live validation; the semantic check (calibration conflicts) "
+            "needs the YAML configuration and is not re-derived from the "
+            "XML, and the config check has no counterpart for a "
             "bare XML file because its well-formedness half runs inside Level 1."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1651,7 +1842,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.add_argument(
         "--beast2",
         action="store_true",
-        help="Also run Gate 3, the BEAST2 parse + model initialisation check "
+        help=f"Also run the BEAST2 live validation ({GATE_3}) "
         "(Level 2/2 here, --beast2-validate for generate)",
     )
     p_val.add_argument(
@@ -1668,7 +1859,8 @@ def build_parser() -> argparse.ArgumentParser:
         "BEAST2 cannot be reached. By default that case exits 2, so a CI job "
         "cannot turn 'BEAST2 missing' into a green run. This is the same "
         "exemption, under the same flag name, that generate offers for its "
-        "Gate 3: both turn the identical refusal into an opt-in warning.",
+        "BEAST2 live validation: both turn the identical refusal into an "
+        "opt-in warning.",
     )
     p_val.set_defaults(func=cmd_validate)
 
@@ -1770,10 +1962,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
 
-    # No command provided
+    # No command provided. Help goes to stderr and the exit code is 2, the
+    # argparse convention for a usage error (it used to print to stdout and
+    # exit 0, so `beast2py > /dev/null || echo failed` looked like success).
     if not argv:
-        parser.print_help()
-        return 0
+        parser.print_help(sys.stderr)
+        return 2
 
     args = parser.parse_args(argv)
 
@@ -1785,14 +1979,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             _error("Interrupted by user.")
             return 130
         except Exception as e:
-            _error(f"Unexpected error: {e}")
-            import traceback
+            # One readable line by default. A traceback is a developer aid and
+            # used to be printed for every unexpected exception, which buried
+            # the message; --debug / BEAST2PY_DEBUG=1 restores it.
+            _error(f"Unexpected error: {type(e).__name__}: {e}")
+            if _debug_enabled(args):
+                import traceback
 
-            traceback.print_exc()
+                traceback.print_exc()
             return 1
     else:
-        parser.print_help()
-        return 0
+        parser.print_help(sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

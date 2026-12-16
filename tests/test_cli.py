@@ -55,10 +55,18 @@ class TestCLI:
         assert "fingerprint" in subcommand_choices
         assert "list-models" in subcommand_choices
 
-    def test_no_command_prints_help(self):
-        """Test that running with no command prints help."""
+    def test_no_command_prints_help(self, capsys):
+        """No subcommand is a usage error: help on stderr, exit code 2.
+
+        Exit 0 used to make ``beast2py > /dev/null || echo failed`` report
+        success for a command that did nothing, and printing the help text to
+        stdout polluted any pipeline that consumed the data output.
+        """
         ret = main([])
-        assert ret == 0
+        assert ret == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "usage:" in captured.err
 
     def test_version_flag(self, capsys):
         """Test the --version flag."""
@@ -316,8 +324,10 @@ class TestCLI:
 
         chain_length = 1_000_000
         # The documented rule, spelled out so a change here is a deliberate one.
-        expected = max(1, chain_length // 10_000)
-        assert expected == default_store_every(chain_length) == 100
+        # `storeEvery` counts generations, not logged samples, so the divisor is
+        # the chain length divided by ten checkpoints, not by the loggers' step.
+        expected = max(1, chain_length // 10)
+        assert expected == default_store_every(chain_length) == 100_000
 
         fasta = self.tmpdir / "primates.fasta"
         fasta.write_text(TEST_FASTA)
@@ -373,8 +383,9 @@ class TestCLI:
         """The documented default is a floor of 1 and never overrides a user value."""
         from beast2py.models import default_store_every
 
-        assert default_store_every(9_999) == 1  # short chain, no storeEvery="0"
-        assert default_store_every(100_000_000) == 10_000
+        assert default_store_every(9_999) == 999  # chain_length // 10, never 0
+        assert default_store_every(10_000_000) == 1_000_000  # ten checkpoints
+        assert default_store_every(1) == 1  # floor, never storeEvery="0"
 
         fasta = self.tmpdir / "primates.fasta"
         fasta.write_text(TEST_FASTA)
@@ -590,7 +601,11 @@ class TestValidateExitCodeWhenTheParseGateCannotRun:
     def test_structural_only_validation_still_exits_zero(self, capsys):
         """The documented asymmetry: no --beast2 means no gate was asked for."""
         assert main(["validate", "--xml", str(self.xml)]) == 0
-        out = capsys.readouterr().out
+        # Log lines go to stderr (they must not share stdout with the data), so
+        # a piped stdout stays machine-readable.
+        captured = capsys.readouterr()
+        out = captured.out + captured.err
+        assert captured.out == ""
         assert "Level 1/2 passed" in out
         assert "Level 2/2" not in out
 
@@ -622,7 +637,8 @@ class TestValidateExitCodeWhenTheParseGateCannotRun:
             staticmethod(lambda *a, **k: (True, "VALID: sample.xml", "passed")),
         )
         assert main(["validate", "--xml", str(self.xml), "--beast2"]) == 0
-        assert "Level 2/2 passed" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert "Level 2/2 passed" in captured.out + captured.err
 
 
 class TestThePrintedGateNumbering:
@@ -686,10 +702,12 @@ class TestThePrintedGateNumbering:
         assert ret == 0, text
 
         labels = (
-            "Gate 0 (parse-time, before the 3 generation gates) passed",
-            "Gate 1/3 passed",
-            "Gate 2/3 passed",
-            "Gate 3/3 passed",
+            "Config check passed",
+            "Structural check passed",
+            # One calibration point means the pair rules have nothing to
+            # compare, which is reported as INFO rather than as a pass (AUD-022).
+            "Semantic check: nothing to compare",
+            "BEAST2 live validation passed",
         )
         positions = []
         for label in labels:
@@ -715,10 +733,12 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 1, combined
-        assert "Gate 0 (parse-time, before the 3 generation gates) failed" in combined
+        assert "Config check failed" in combined
         assert "Configuration error" in combined, combined
         assert "provenance" in combined, combined
-        assert "Gate 1/3" not in combined, "the generation gates ran on an input that failed Gate 0"
+        assert (
+            "Structural check" not in combined
+        ), "the generation gates ran on an input that failed Gate 0"
         assert not out.exists(), "an input that failed Gate 0 was written anyway"
 
     def test_illegal_characters_are_a_gate_zero_failure(self, capsys):
@@ -734,9 +754,9 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 1, combined
-        assert "Gate 0 (parse-time, before the 3 generation gates) failed" in combined
+        assert "Config check failed" in combined
         assert "illegal" in combined, combined
-        assert "Gate 1/3" not in combined
+        assert "Structural check" not in combined
         assert not out.exists()
 
     def test_quick_mode_labels_an_unreadable_alignment_as_gate_zero(self, capsys):
@@ -757,9 +777,9 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 1, combined
-        assert "Gate 0 (parse-time, before the 3 generation gates) failed" in combined
+        assert "Config check failed" in combined
         assert "collapse to the same taxon name" in combined, combined
-        assert "Gate 1/3" not in combined
+        assert "Structural check" not in combined
         assert not out.exists()
 
     def test_quick_mode_labels_a_provenance_failure_as_gate_zero(self, capsys):
@@ -786,7 +806,7 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 1, combined
-        assert "Gate 0 (parse-time, before the 3 generation gates) failed" in combined
+        assert "Config check failed" in combined
         assert "Configuration error" in combined
         assert "calibration_type" in combined, combined
         assert not out.exists()
@@ -800,11 +820,14 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 0, combined
-        assert "Gate 0 (parse-time, before the 3 generation gates) passed" in combined
+        assert "Config check passed" in combined
         assert (
             "no --calibration-yaml was supplied" in combined
         ), "quick must say which parse-time checks it actually ran"
-        assert "Gate 1/3 passed" in combined and "Gate 2/3 passed" in combined
+        assert "Structural check passed" in combined
+        # No calibration file means the pair rules have nothing to compare, and
+        # that is reported as INFO rather than as a pass (AUD-022).
+        assert "Semantic check: nothing to compare" in combined
 
     def test_validate_prints_the_gate_it_maps_each_level_onto(self, monkeypatch, capsys):
         """A validate log now lines up with the generate numbering it shares."""
@@ -813,10 +836,10 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 0, combined
-        assert "Level 1/2 passed (Gate 1, structural checks)" in combined
-        assert "Level 2/2 passed (Gate 3)" in combined
-        assert "Gate 2, calibration conflicts, is not re-checked" in combined
-        assert "Gate 0" not in combined, "validate has no parse-time input check to report"
+        assert "Level 1/2 passed (Structural check)" in combined
+        assert "Level 2/2 passed (BEAST2 live validation)" in combined
+        assert "The semantic check" in combined and "calibration conflicts" in combined
+        assert "Config check" not in combined, "validate has no parse-time input check to report"
 
     def test_validate_names_gate_three_when_the_check_cannot_run(self, monkeypatch, capsys):
         """The refusal keeps its own vocabulary and the gate mapping together."""
@@ -825,7 +848,7 @@ class TestThePrintedGateNumbering:
         captured = capsys.readouterr()
         combined = captured.out + captured.err
         assert ret == 2, combined
-        assert "Level 2/2 not run (Gate 3" in combined
+        assert "Level 2/2 not run (BEAST2 live validation" in combined
 
 
 class TestValidateRefusesWhenBeast2IsUndiscoverable:
@@ -870,14 +893,14 @@ class TestValidateRefusesWhenBeast2IsUndiscoverable:
         proc = self._run(["validate", "--xml", xml, "--beast2"], env)
         combined = proc.stdout + proc.stderr
         assert proc.returncode == 2, combined
-        assert "Level 2/2 not run (Gate 3" in combined
+        assert "Level 2/2 not run (BEAST2 live validation" in combined
         assert "NOT been verified by BEAST2" in combined
 
         # ...and the exemption is still opt-in, still loud, and still exit 0.
         proc = self._run(["validate", "--xml", xml, "--beast2", "--allow-unvalidated"], env)
         combined = proc.stdout + proc.stderr
         assert proc.returncode == 0, combined
-        assert "Level 2/2 not run (Gate 3" in combined
+        assert "Level 2/2 not run (BEAST2 live validation" in combined
         assert "[WARN]" in combined
 
     @pytest.mark.skipif(os.name != "posix", reason="POSIX env manipulation")
@@ -903,7 +926,7 @@ class TestValidateRefusesWhenBeast2IsUndiscoverable:
         proc = self._run(argv, env)
         combined = proc.stdout + proc.stderr
         assert proc.returncode == 2, combined
-        assert "Gate 3/3 unavailable" in combined
+        assert "BEAST2 live validation unavailable" in combined
         assert not out.exists(), "the gate wrote an unvalidated file it was asked to refuse"
 
         proc = self._run(argv + ["--allow-unvalidated"], env)

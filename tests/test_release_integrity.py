@@ -227,7 +227,7 @@ class TestCommentIntegrity:
         punctuation of the *generated* document, not of a sentence an edit pass
         can truncate.
         """
-        wanted = set()
+        wanted: set = set()
         for start, text in cls._docstrings(path):
             wanted.update(range(start, start + len(text.split("\n"))))
         for no, line in enumerate(cls._lines(path), 1):
@@ -281,7 +281,8 @@ class TestCommentIntegrity:
             joined = " ".join(line.strip() for line in text.split("\n") if line.strip())
             if joined:
                 yield start, joined
-        block, start = [], 0
+        block: list[str] = []
+        start = 0
         for no, line in enumerate(cls._lines(path), 1):
             if line.strip().startswith("#"):
                 if not block:
@@ -842,7 +843,7 @@ class TestTutorialWalkthrough:
     def test_no_two_steps_write_the_same_file(self, rel):
         # generate/quick refuse to replace an output without --force, so two
         # steps sharing a name would leave the reader at a refusal.
-        written = {}
+        written: dict[str, list[str]] = {}
         for cmd in self._commands(rel):
             if "--force" in cmd.split():
                 continue
@@ -860,7 +861,7 @@ class TestTutorialWalkthrough:
         from beast2py.main import build_parser
 
         parser = build_parser()
-        choices = next(a.choices for a in parser._actions if a.dest == "command")
+        choices = next(a.choices for a in parser._actions if a.dest == "command") or []
         for cmd in self._commands(rel):
             name = cmd.split()[1]
             assert name in choices, "%s documents unknown command: %s" % (rel, cmd)
@@ -937,10 +938,16 @@ class TestPublicSurface:
             assert name in beast2py.__all__, "%s is importable but not declared public" % name
 
     def test_both_public_surfaces_are_declared_and_honest(self):
+        import warnings
+
         import beast2py.api as api
 
         for mod in (beast2py, api):
-            promised = [n for n in mod.__all__ if not hasattr(mod, n)]
+            # The deprecated ``Beast2GateError`` spelling is still promised and
+            # still resolves, but resolving it warns by design.
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                promised = [n for n in mod.__all__ if not hasattr(mod, n)]
             assert not promised, "%s.__all__ promises %s that the module lacks" % (
                 mod.__name__,
                 promised,
