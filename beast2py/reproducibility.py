@@ -790,13 +790,15 @@ configfile: "{config_name}"
 
 # Rule 1: the default target.  Snakemake takes the FIRST rule as the default
 # goal, so `rule all` must stay at the top for a bare `snakemake` invocation
-# to run the whole pipeline.
+# to run the whole pipeline.  The inputs are spelled out as paths because
+# `rules.<name>` is resolved while the file is parsed, and the rules below are
+# not defined yet at this point.
 rule all:
     input:
-        rules.generate_xml.output,
-        rules.run_beast.output,
-        rules.diagnose.output,
-        rules.methods.output
+        "{output_xml}",
+        "beast2_run.done",
+        "diagnostic_report.html",
+        "methods.tex"
 
 # Rule 2: Generate BEAST2 XML
 rule generate_xml:

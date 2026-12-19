@@ -133,7 +133,12 @@ jobs:
           fi
           expected="$(pytest tests/test_beast2_validation.py --collect-only -q \
             -p no:cacheprovider | grep -c '::' || true)"
-          actual="$(grep -c 'BEAST2 integration check unavailable' pytest-output.log || true)"
+          # pytest aggregates identical skip reasons into a single summary line
+          # ("SKIPPED [19] ..."), so counting matching LINES reports 3 for the
+          # 21 integration tests. Sum the bracketed counts instead.
+          actual="$(grep -oE 'SKIPPED \[[0-9]+\].*: BEAST2 integration check unavailable' pytest-output.log \
+            | sed -E 's/^SKIPPED \[([0-9]+)\].*/\1/' \
+            | awk '{total += $1} END {print total + 0}' || true)"
           echo "BEAST2 integration tests: $expected collected, $actual skipped for lack of a runtime"
           if [ "$actual" -ne "$expected" ]; then
             echo "::error::the BEAST2 integration tests did not all skip for the runtime reason"
@@ -342,7 +347,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-          pip install "snakemake-minimal>=7"
+          # PyPI serves no `snakemake-minimal` distribution (the project 404s on
+          # both /pypi/ and /simple/); `snakemake` is the distribution that
+          # actually ships the CLI. 9.x requires Python >= 3.11, hence the 3.12
+          # interpreter above.
+          pip install "snakemake>=7"
 
       - name: Dry-run the generated Snakemake workflow
         run: |
