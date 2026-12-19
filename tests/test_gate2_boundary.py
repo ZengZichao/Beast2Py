@@ -20,8 +20,8 @@ from beast2py.diagnostics import (
     NOT_DETECTABLE_CHECKS,
     NOT_DETECTABLE_LABELS,
     PRIOR_LAYERS,
-    gate2_scope_html,
-    gate2_scope_lines,
+    semantic_check_scope_html,
+    semantic_check_scope_lines,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -63,9 +63,9 @@ class TestBoundaryLists:
 
 class TestRendering:
     def test_text_rendering_lists_both_halves(self):
-        lines = gate2_scope_lines()
+        lines = semantic_check_scope_lines()
         text = "\n".join(lines)
-        assert "Gate 2 can detect" in text
+        assert "Semantic check can detect" in text
         assert "cannot detect" in text
         for item in DETECTABLE_CHECKS:
             assert item in text
@@ -73,11 +73,25 @@ class TestRendering:
             assert item in text
 
     def test_html_rendering_escapes_and_includes_the_layers(self):
-        html = gate2_scope_html()
+        html = semantic_check_scope_html()
         for name, gloss in PRIOR_LAYERS:
             assert name in html
         assert "<li>" in html
         assert "<script" not in html
+
+    def test_the_old_function_names_still_work_but_warn(self):
+        """The pre-rename spellings stay importable aliases (deprecated)."""
+        with pytest.warns(
+            DeprecationWarning, match=r"gate2_scope_lines\(\) is deprecated"
+        ) as lines:
+            old_lines = diagnostics.gate2_scope_lines()
+        assert old_lines == semantic_check_scope_lines()
+        assert "semantic_check_scope_lines() instead" in str(lines[0].message)
+
+        with pytest.warns(DeprecationWarning, match=r"gate2_scope_html\(\) is deprecated") as html:
+            old_html = diagnostics.gate2_scope_html()
+        assert old_html == semantic_check_scope_html()
+        assert "semantic_check_scope_html() instead" in str(html[0].message)
 
 
 class TestOutputsCarryTheBoundary:
@@ -97,8 +111,9 @@ class TestOutputsCarryTheBoundary:
 
         out = tmp_path / "gen.xml"
         assert main(["generate", "-c", str(config_with_calibrations), "-o", str(out)]) == 0
-        printed = capsys.readouterr().out
-        assert "Gate 2/3 passed" in printed
+        captured = capsys.readouterr()
+        printed = captured.out + captured.err
+        assert "Semantic check passed" in printed or "nothing to compare" in printed
         assert "It cannot rule out:" in printed
         for label in NOT_DETECTABLE_LABELS:
             assert label in printed
@@ -110,9 +125,10 @@ class TestOutputsCarryTheBoundary:
 
         report = tmp_path / "report.html"
         ret = main(["diagnose", "-c", str(config_with_calibrations), "--report", str(report)])
-        printed = capsys.readouterr().out
+        captured = capsys.readouterr()
+        printed = captured.out + captured.err
         assert ret == 0, printed
-        assert "Gate 2 can detect (static structure only):" in printed
+        assert "Semantic check can detect (static structure only):" in printed
         for item in NOT_DETECTABLE_CHECKS:
             assert item in printed
         html = report.read_text(encoding="utf-8")
@@ -123,7 +139,7 @@ class TestOutputsCarryTheBoundary:
     def test_the_boundary_lists_survive_html_escaping(self):
         # The items contain "95%" and "MCMC"; escaping must not mangle them into
         # something a reader cannot search for in the report.
-        html = gate2_scope_html()
+        html = semantic_check_scope_html()
         assert "MCMC non-convergence" in html
 
 

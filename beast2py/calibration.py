@@ -382,7 +382,12 @@ class CalibrationBuilder:
             {
                 "spec": "CalibrationPoint",
                 "id": f"{sanitize_id(cal.name)}.cal",
-                **({"forParent": "true"} if cal.use_originate else {}),
+                # BEAST2's CalibrationPoint declares the input as ``parentOf``
+                # (CalibrationPoint.java:24); ``forParent`` is not an input of
+                # the class at all, so BEAST2 rejected every stem calibration
+                # with "This BEASTInterface has no input with name forParent"
+                # (Error 124) while Beast2Py's own gates stayed green.
+                **({"parentOf": "true"} if cal.use_originate else {}),
             },
         )
         if cal.use_originate and cal.taxa is None:

@@ -12,9 +12,10 @@ from __future__ import annotations
 import copy
 import html
 import os
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
 
 import numpy as np
 
@@ -120,21 +121,23 @@ PRIOR_LAYERS: Tuple[Tuple[str, str], ...] = (
 )
 
 
-def gate2_scope_lines() -> List[str]:
-    """Render the Gate 2 boundary as plain text.
+def semantic_check_scope_lines() -> List[str]:
+    """Render the semantic-check boundary as plain text.
 
     The CLI, the ``diagnose`` output and the manuals all print this, so the
-    wording of what a green Gate 2 does not mean cannot drift apart between
-    them.
+    wording of what a green check does not mean cannot drift apart between
+    them. The identifier follows the printed name ("semantic check") rather
+    than the internal stage number, so a reader of the code sees the same words
+    as a reader of the output.
     """
-    lines = ["Gate 2 can detect (static structure only):"]
+    lines = ["Semantic check can detect (static structure only):"]
     lines += [f"  - {item}" for item in DETECTABLE_CHECKS]
-    lines.append("Gate 2 cannot detect, so a passing Gate 2 rules none of these out:")
+    lines.append("Semantic check cannot detect, so passing it rules none of these out:")
     lines += [f"  - {item}" for item in NOT_DETECTABLE_CHECKS]
     return lines
 
 
-def gate2_scope_html() -> str:
+def semantic_check_scope_html() -> str:
     """The same boundary, for the HTML report."""
     detectable = "".join(f"<li>{html.escape(item)}</li>" for item in DETECTABLE_CHECKS)
     undetectable = "".join(f"<li>{html.escape(item)}</li>" for item in NOT_DETECTABLE_CHECKS)
@@ -143,17 +146,45 @@ def gate2_scope_html() -> str:
     )
     return (
         "<h3>What this gate decides, and what it cannot</h3>"
-        f"<p>Gate 2 reads the configuration, not a trace. It checks the "
+        f"<p>The semantic check reads the configuration, not a trace. It checks the "
         f"<b>specified marginal priors</b> and the taxon sets they attach to. "
         f"The four distributions below are distinct; only the first is visible "
         f"to this gate.</p>"
         f"<dl>{layers}</dl>"
         f"<p><b>Detected here:</b></p><ul>{detectable}</ul>"
-        f"<p><b>Not detectable here — a passing Gate 2 does not rule these "
+        f"<p><b>Not detectable here — passing this check does not rule these "
         f"out:</b></p><ul>{undetectable}</ul>"
         "<p>Pairs that could not be compared are counted separately as "
         "<code>unchecked</code> and are never reported as passes.</p>"
     )
+
+
+def gate2_scope_lines() -> List[str]:
+    """Deprecated alias for :func:`semantic_check_scope_lines`.
+
+    Returns:
+        The same lines the new name returns.
+    """
+    warnings.warn(
+        "gate2_scope_lines() is deprecated; use semantic_check_scope_lines() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return semantic_check_scope_lines()
+
+
+def gate2_scope_html() -> str:
+    """Deprecated alias for :func:`semantic_check_scope_html`.
+
+    Returns:
+        The same HTML fragment the new name returns.
+    """
+    warnings.warn(
+        "gate2_scope_html() is deprecated; use semantic_check_scope_html() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return semantic_check_scope_html()
 
 
 # ============================================================================
@@ -306,7 +337,7 @@ class ConflictDetector:
         overlap_threshold: Optional[float] = None,
         relative_threshold: Optional[float] = None,
         settings: Optional[Dict[str, Any]] = None,
-        all_taxa: Optional[List[str]] = None,
+        all_taxa: Optional[Iterable[str]] = None,
     ) -> List[PairAssessment]:
         """Assess every calibration pair once.
 
@@ -341,7 +372,7 @@ class ConflictDetector:
         overlap_threshold: Optional[float] = None,
         relative_threshold: Optional[float] = None,
         settings: Optional[Dict[str, Any]] = None,
-        all_taxa: Optional[List[str]] = None,
+        all_taxa: Optional[Iterable[str]] = None,
     ) -> List[Conflict]:
         """Return the flattened list of conflicts from :meth:`assess`."""
         conflicts: List[Conflict] = []
@@ -876,18 +907,17 @@ class ConflictDetector:
                 )
             ]
 
-        # A common support of zero measure makes the ordering structurally
-        # impossible (no age can be both <= the parent's upper support bound
-        # and >= the child's lower support bound).  Separated 95% intervals on
-        # overlapping supports leave a small but positive prior probability
-        # that parent > child, which is tension to review, not a hard error.
+        # The ordering is impossible only when the parent's *oldest* possible
+        # age is not older than the child's *youngest* possible age.  The test
+        # used to be symmetric (`min(upper) <= max(lower)`), which fired on any
+        # two overlapping supports -- so a parent window of [20, 30] with a
+        # nested clade at [5, 7] was rejected even though every value in the
+        # parent window is older than every value in the child window.  `<=`
+        # rather than `<` keeps the genuine zero-measure case (parent upper
+        # bound equal to the child lower bound) an error.
         bounds_parent = _support_bounds(parent.distribution)
         bounds_child = _support_bounds(child.distribution)
-        if (
-            bounds_parent
-            and bounds_child
-            and min(bounds_parent[1], bounds_child[1]) <= max(bounds_parent[0], bounds_child[0])
-        ):
+        if bounds_parent and bounds_child and bounds_parent[1] <= bounds_child[0]:
             return [
                 Conflict(
                     conflict_type="temporal",
@@ -899,9 +929,10 @@ class ConflictDetector:
                         f"support [{bounds_parent[0]:.4f}, {bounds_parent[1]:.4f}] "
                         f"and '{child.name}' (child) has support "
                         f"[{bounds_child[0]:.4f}, {bounds_child[1]:.4f}] "
-                        f"(offset included); {relation}. The supports do not "
-                        f"overlap on any interval of positive measure, so no "
-                        f"tree exists in which the parent MRCA is older than "
+                        f"(offset included); {relation}. The parent's oldest "
+                        f"possible age ({bounds_parent[1]:.4f}) is not older than "
+                        f"the child's youngest possible age ({bounds_child[0]:.4f}), "
+                        f"so no tree exists in which the parent MRCA is older than "
                         f"the child MRCA."
                     ),
                     recommendation=(
@@ -1357,7 +1388,7 @@ class ReportGenerator:
         summaries: List[CalibrationSummary],
         sensitivity_xmls: List[str],
         visualization_file: Optional[str],
-        output_file: str,
+        output_file: Union[str, Path],
         assessments: Optional[List[PairAssessment]] = None,
     ) -> str:
         """Generate an HTML diagnostic report.
@@ -1507,7 +1538,19 @@ class ReportGenerator:
             if not n_errors and not n_warnings
             else ""
         )
-        capability_block = gate2_scope_html()
+        nothing_to_compare_note = ""
+        if stats.get("pairs", 0) == 0:
+            # A green tick on zero comparisons is not a pass: with fewer than
+            # two calibration points there is no pair rule to apply at all, and
+            # the reader has to be told that instead of reading a badge.
+            pass_note = ""
+            nothing_to_compare_note = (
+                '<p class="stat-info"><b>Nothing to compare:</b> '
+                f"{len(summaries)} calibration point(s) were assessed and the pair "
+                "rules need at least 2. No structural conflict was checked, so this "
+                "section is not a pass; it reports that the gate had no work.</p>"
+            )
+        capability_block = semantic_check_scope_html()
 
         html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1537,6 +1580,7 @@ class ReportGenerator:
         .stat-label {{ color: #666; font-size: 14px; }}
         .stat-errors {{ color: #e74c3c; }}
         .stat-warnings {{ color: #f39c12; }}
+        .stat-info {{ color: #2c7fb8; }}
         .stat-ok {{ color: #27ae60; }}
     </style>
 </head>
@@ -1604,6 +1648,7 @@ class ReportGenerator:
            {stats.get('not_applicable', 0)} with no applicable structural relation.
            "Checked" means the pair was compared, not that the whole model is correct.</p>
         {pass_note}
+        {nothing_to_compare_note}
         {unchecked_note}
         {similarity_note}
         {capability_block}
@@ -1635,7 +1680,7 @@ class ReportGenerator:
 
         Path(output_file).write_text(html_content, encoding="utf-8")
 
-        return output_file
+        return str(output_file)
 
 
 # ============================================================================
@@ -1649,7 +1694,7 @@ class DiagnosticEngine:
     @staticmethod
     def run(
         config: BEASTConfig,
-        output_dir: str,
+        output_dir: Union[str, Path],
         run_sensitivity: bool = True,
         run_visualization: bool = True,
     ) -> DiagnosticReport:

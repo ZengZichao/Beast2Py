@@ -13,9 +13,10 @@ import hashlib
 import re
 import json
 import os
+import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from . import __version__
 from .models import (
@@ -95,6 +96,10 @@ class FingerprintGenerator:
     def config_hash(config: BEASTConfig) -> str:
         """Return the first 12 hex digits of the configuration digest.
 
+        The digest is taken over :meth:`BEASTConfig.to_canonical_dict`, in
+        which spelling-only differences (``HKY``/``hky``, ``2``/``2.0``, the
+        ``embed_fingerprint`` switch) collapse to one representation.
+
         Args:
             config: BEAST configuration.
 
@@ -102,7 +107,7 @@ class FingerprintGenerator:
             12-character lowercase hex string.
         """
         config_str = json.dumps(
-            config.to_dict(),
+            config.to_canonical_dict(),
             sort_keys=True,
             default=FingerprintGenerator._canonical,
             ensure_ascii=False,
@@ -143,14 +148,19 @@ class FingerprintGenerator:
 
         Format: ``B2P-{hash12}-{version}``
 
+        The version is always the *running* package version. It used to be
+        ``metadata.tool_version`` from the YAML, so editing one comment in the
+        input rewrote the identifier suffix -- and, because that key was part of
+        the hashed dict, the digest as well. The declared value is now recorded
+        separately as ``declared_tool_version`` when it disagrees.
+
         Args:
             config: BEAST configuration.
 
         Returns:
             Fingerprint string, e.g. ``B2P-69dba66a3570-0.1.2``.
         """
-        tool_version = config.metadata.get("tool_version") or __version__
-        return f"B2P-{FingerprintGenerator.config_hash(config)}-{tool_version}"
+        return f"B2P-{FingerprintGenerator.config_hash(config)}-{__version__}"
 
     @staticmethod
     def generate_comment(config: BEASTConfig) -> str:
@@ -191,7 +201,7 @@ class FingerprintGenerator:
         """
         fingerprint = FingerprintGenerator.generate_fingerprint(config)
         config_str = json.dumps(
-            config.to_dict(),
+            config.to_canonical_dict(),
             sort_keys=True,
             default=FingerprintGenerator._canonical,
             ensure_ascii=False,
@@ -205,11 +215,17 @@ class FingerprintGenerator:
             "data_hash": FingerprintGenerator.data_hash(config),
             "hash_bits": 4 * FingerprintGenerator.HASH_HEX_CHARS,
             "collision_note": FingerprintGenerator.collision_note(),
-            "tool_version": config.metadata.get("tool_version") or __version__,
+            "tool_version": __version__,
             "beast2_version": config.metadata.get("beast2_version", "2.7.8"),
             "generation_time": datetime.now().isoformat(),
             "analysis_name": config.metadata.get("analysis_name", ""),
         }
+        # Record a YAML-declared version only when it disagrees with the one
+        # that actually produced the file, so the sidecar stays a statement of
+        # fact instead of echoing whatever the input claimed.
+        declared = config.metadata.get("tool_version")
+        if declared and declared != __version__:
+            result["declared_tool_version"] = declared
         if xml_content is not None:
             # The sidecar used to certify only the YAML, so a hand-edited XML --
             # or a regression in the writer -- still "matched" its fingerprint.
@@ -231,7 +247,9 @@ class FingerprintGenerator:
 
     @staticmethod
     def write_fingerprint_file(
-        config: BEASTConfig, output_file: str, xml_content: Optional[str] = None
+        config: BEASTConfig,
+        output_file: Union[str, Path],
+        xml_content: Optional[str] = None,
     ) -> str:
         """Write fingerprint information to a JSON file.
 
@@ -245,7 +263,7 @@ class FingerprintGenerator:
         """
         fp_dict = FingerprintGenerator.generate_fingerprint_dict(config, xml_content)
         Path(output_file).write_text(json.dumps(fp_dict, indent=2), encoding="utf-8")
-        return output_file
+        return str(output_file)
 
 
 class MethodsGenerator:
@@ -263,7 +281,13 @@ class MethodsGenerator:
         "coalescent": "Kingman (1982) Stoch Process Their Appl 13: 235-248",
         "ucln": "Drummond et al. (2006) PLoS Biol 4: e88",
         "rlc": "Drummond & Suchard (2010) BMC Biol 8: 114",
-        "mrca": "Heled & Drummond (2012) Syst Biol 61: 138-149",
+        # ``mrca`` and ``calibrated_yule`` used to share one entry (Heled &
+        # Drummond 2012), so ``references()`` could not tell "this analysis puts
+        # densities on node ages" from "this analysis uses the Calibrated Yule
+        # tree prior", and any later correction to one would silently move the
+        # other. They are two claims and now have two entries: the node-age
+        # density citation here, the tree prior below.
+        "mrca": "Drummond et al. (2006) PLoS Biol 4: e88",
         "calibrated_yule": "Heled & Drummond (2012) Syst Biol 61: 138-149",
         "bsp": "Drummond et al. (2005) Mol Biol Evol 22: 1185-1192",
         "ebsp": "Heled & Drummond (2008) BMC Evol Biol 8: 289",
@@ -547,8 +571,29 @@ class MethodsGenerator:
             if cal.provenance and cal.provenance.calibration_type:
                 cal_type_str = f" ({cal.provenance.calibration_type} boundary)"
 
+            # Which node the calibration attaches to is not a detail: a stem
+            # calibration, a crown calibration, a root calibration and a
+            # sampling-time prior are four different statements, and the old
+            # text called all four "the MRCA of ...".  These are the words that
+            # end up in a manuscript's methods section.
+            if cal.taxa is None:
+                # A root calibration is stated as the age of the root, not as
+                # "the MRCA of all taxa (root)".
+                subject = "the age of the root"
+            elif cal.tipsonly:
+                subject = f"the sampling dates of {taxa_str}"
+            elif cal.use_originate:
+                subject = f"the stem age of the clade containing {taxa_str}"
+            else:
+                subject = f"the crown age (MRCA) of {taxa_str}"
+
+            monophyly_str = ""
+            if not cal.monophyletic and not cal.tipsonly:
+                monophyly_str = " without imposing monophyly"
+
             parts.append(
-                f"the MRCA of {taxa_str} was calibrated with {dist_desc}{ref_str}{cal_type_str}"
+                f"{subject} was calibrated with {dist_desc}{ref_str}"
+                f"{cal_type_str}{monophyly_str}"
             )
 
         return ": ".join([parts[0]] + [f"{p}" for p in parts[1:]]) + "."
@@ -579,6 +624,74 @@ def _relative_to(path: str, base: str) -> str:
         return os.path.relpath(path, base)
     except ValueError:  # different drive on Windows
         return path
+
+
+def _stage_config_file(config_file: str, output_dir: str) -> str:
+    """Copy the configuration beside the workflow and return its bare name.
+
+    Both workflow languages resolve the paths they are given against the
+    workflow directory. The CLI used to embed the user's own path (often
+    absolute, or relative to a different directory), so a workflow generated
+    with ``--output-dir elsewhere`` referenced a file that was not there.
+
+    Args:
+        config_file: The path the caller passed, or an empty string.
+        output_dir: Directory the workflow file is written to.
+
+    Returns:
+        The file name to embed (relative to ``output_dir``).
+    """
+    if not config_file:
+        return "config.yaml"
+    source = str(config_file)
+    if not os.path.isfile(source):
+        # Nothing to stage (an in-memory configuration, say): keep the path as
+        # given rather than inventing a copy that cannot be made.
+        return _relative_to(source, str(output_dir))
+    destination = os.path.join(str(output_dir), os.path.basename(source))
+    if os.path.abspath(source) != os.path.abspath(destination):
+        shutil.copyfile(source, destination)
+    return os.path.basename(source)
+
+
+def _stage_sequences(seq_files: List[str], output_dir: str) -> List[str]:
+    """Copy alignments beside the workflow and return their bare names.
+
+    Both workflow languages resolve paths against the workflow directory, and
+    the YAML declares its alignments relative to *itself*. Staging the
+    configuration without the alignments produced a workflow whose sequence
+    inputs pointed into a directory that only existed on the machine that
+    generated it; staging both keeps the YAML's relative paths valid.
+
+    Args:
+        seq_files: Alignment paths as the configuration resolved them.
+        output_dir: Directory the workflow file is written to.
+
+    Returns:
+        File names, relative to ``output_dir``, in the order given.
+
+    Raises:
+        ValueError: If two different alignments share a basename, since staging
+            them side by side would silently overwrite one.
+    """
+    staged: List[str] = []
+    seen: Dict[str, str] = {}
+    for source in seq_files:
+        source = str(source)
+        name = os.path.basename(source)
+        destination = os.path.join(str(output_dir), name)
+        previous = seen.get(name)
+        if previous is not None and os.path.abspath(previous) != os.path.abspath(source):
+            raise ValueError(
+                f"two alignments are named '{name}' ({previous} and {source}); "
+                f"a workflow stages them side by side, so one would overwrite the "
+                f"other. Rename one of the files."
+            )
+        seen[name] = source
+        if os.path.isfile(source) and os.path.abspath(source) != os.path.abspath(destination):
+            shutil.copy2(source, destination)
+        staged.append(name)
+    return staged
 
 
 class PipelineGenerator:
@@ -613,7 +726,7 @@ class PipelineGenerator:
     @staticmethod
     def generate_snakemake(
         config: BEASTConfig,
-        output_dir: str,
+        output_dir: Union[str, Path],
         config_file: str = "config.yaml",
         threads: Optional[int] = None,
     ) -> str:
@@ -632,18 +745,26 @@ class PipelineGenerator:
         """
         os.makedirs(output_dir, exist_ok=True)
         analysis_name = config.metadata.get("analysis_name", "analysis")
-        output_xml = config.metadata.get("output_file", f"{analysis_name}.xml")
+        output_xml = config.metadata.get("output_file") or f"{analysis_name}.xml"
+
+        # The YAML has to sit beside the Snakefile: `configfile:` and the rule
+        # inputs are resolved against the workflow directory, and the CLI passes
+        # the *user's* path, so a workflow generated in another directory
+        # pointed at nothing (the review ran it in a temp dir and got
+        # "config_basic.yaml MISSING"). Staging a copy makes the name resolve
+        # wherever the workflow is run from.
+        config_name = _stage_config_file(config_file, str(output_dir))
 
         # Track the actual sequence files so Snakemake re-generates the XML
-        # when they change (they may live relative to the config file).  Paths
-        # are written as seen from the Snakefile, because Snakemake resolves
-        # inputs against the workflow directory; an absolute path would record
-        # the host that generated the pipeline and break everywhere else.
+        # when they change (they may live relative to the config file).  They
+        # are staged next to the Snakefile and referenced by bare name, because
+        # Snakemake resolves inputs against the workflow directory: an absolute
+        # path would record the host that generated the pipeline, and an
+        # un-staged relative path would point outside it.
         seq_files = sorted({a.source_file for a in config.all_alignments if a.source_file})
-        if seq_files:
-            seq_list = ",\n            ".join(
-                repr(_relative_to(str(f), str(output_dir))) for f in seq_files
-            )
+        staged_sequences = _stage_sequences(seq_files, str(output_dir)) if seq_files else []
+        if staged_sequences:
+            seq_list = ",\n            ".join(repr(name) for name in staged_sequences)
             seq_input = ",\n        sequences = [\n            " + seq_list + "\n        ]"
         else:
             seq_input = ""
@@ -665,24 +786,26 @@ class PipelineGenerator:
 # has been executed end to end by the test suite.  Review the rules before
 # running them on a cluster.
 
-configfile: "{config_file}"
+configfile: "{config_name}"
 
 # Rule 1: the default target.  Snakemake takes the FIRST rule as the default
 # goal, so `rule all` must stay at the top for a bare `snakemake` invocation
-# to run the whole pipeline.
+# to run the whole pipeline.  The inputs are spelled out as paths because
+# `rules.<name>` is resolved while the file is parsed, and the rules below are
+# not defined yet at this point.
 rule all:
     input:
-        rules.generate_xml.output,
-        rules.run_beast.output,
-        rules.diagnose.output,
-        rules.methods.output
+        "{output_xml}",
+        "beast2_run.done",
+        "diagnostic_report.html",
+        "methods.tex"
 
 # Rule 2: Generate BEAST2 XML
 rule generate_xml:
     output:
         "{output_xml}"
     input:
-        config_file = "{config_file}"{seq_input}
+        config_file = "{config_name}"{seq_input}
     shell:
         "beast2py generate --config {{input.config_file}} --output {{output}}"
 
@@ -704,7 +827,7 @@ rule diagnose:
     output:
         report = "diagnostic_report.html"
     input:
-        config_file = "{config_file}"
+        config_file = "{config_name}"
     shell:
         "beast2py diagnose --config {{input.config_file}} "
         "--report {{output.report}} --sensitivity --visualize"
@@ -714,7 +837,7 @@ rule methods:
     output:
         tex = "methods.tex"
     input:
-        config_file = "{config_file}"
+        config_file = "{config_name}"
     shell:
         "beast2py methods --config {{input.config_file}} --output {{output.tex}}"
 """
@@ -727,7 +850,7 @@ rule methods:
     @staticmethod
     def generate_nextflow(
         config: BEASTConfig,
-        output_dir: str,
+        output_dir: Union[str, Path],
         config_file: str = "config.yaml",
         threads: Optional[int] = None,
     ) -> str:
@@ -746,11 +869,35 @@ rule methods:
         """
         os.makedirs(output_dir, exist_ok=True)
         analysis_name = config.metadata.get("analysis_name", "analysis")
-        output_xml = config.metadata.get("output_file", f"{analysis_name}.xml")
+        output_xml = config.metadata.get("output_file") or f"{analysis_name}.xml"
+        config_name = _stage_config_file(config_file, str(output_dir))
         trace_name = str(config.loggers.trace_log.get("file_name", ""))
         tree_name = str(config.loggers.tree_log.get("file_name", ""))
         n_threads = PipelineGenerator.resolve_threads(threads, config)
         seed = int(getattr(config.mcmc, "seed", 1) or 1)
+
+        # The alignments are inputs of the analysis, so the workflow stages them
+        # next to the configuration. Without this the template only referenced
+        # the YAML, and `run_beast` could not be re-run after a fresh clone even
+        # though the sequences are what the XML points at. The block is emitted
+        # only when there are files to stage, because an empty `path` collection
+        # is not a valid Nextflow input.
+        seq_files = sorted({a.source_file for a in config.all_alignments if a.source_file})
+        staged_sequences = _stage_sequences(seq_files, str(output_dir)) if seq_files else []
+        seq_param = ""
+        seq_input = ""
+        seq_channel_gen = ""
+        seq_channel_run = ""
+        if staged_sequences:
+            seq_list = ",\n    ".join(repr(name) for name in staged_sequences)
+            seq_param = "\nparams.sequences = [\n    " + seq_list + "\n]\n"
+            seq_input = "        path sequences\n"
+            seq_channel_gen = (
+                ",\n        Channel.fromPath(params.sequences, checkIfExists: true).collect()"
+            )
+            seq_channel_run = (
+                ",\n        Channel.fromPath(params.sequences, checkIfExists: true).collect()"
+            )
 
         nextflow_content = f'''// Nextflow workflow template for Beast2Py
 // Analysis: {analysis_name}
@@ -760,19 +907,24 @@ rule methods:
 // has been executed end to end by the test suite.  Review the processes
 // before running them on a cluster.
 
-params.config_file = "{config_file}"
+params.config_file = "{config_name}"
 params.output_xml = "{output_xml}"
+// Every process publishes here instead of writing into the working directory,
+// so a run leaves its artefacts in one place and a second run cannot silently
+// overwrite the first one's outputs.
+params.outdir = "results"{seq_param}
 
 process generate_xml {{
+    publishDir "${{params.outdir}}", mode: 'copy'
     input:
         path config_file
-    output:
-        path "{output_xml}"
+{seq_input}    output:
+        path "${{params.output_xml}}"
     script:
     """
     beast2py generate \\
         --config $config_file \\
-        --output {output_xml}
+        --output "${{params.output_xml}}"
     """
 }}
 
@@ -782,9 +934,10 @@ process generate_xml {{
 // names.  The configured seed is passed explicitly so the run is
 // reproducible from the template alone.
 process run_beast {{
+    publishDir "${{params.outdir}}", mode: 'copy'
     input:
         path xml
-    output:
+{seq_input}    output:
         path "beast2_run.done"
     script:
     """
@@ -794,6 +947,7 @@ process run_beast {{
 }}
 
 process diagnose {{
+    publishDir "${{params.outdir}}", mode: 'copy'
     input:
         path config_file
     output:
@@ -808,6 +962,7 @@ process diagnose {{
 }}
 
 process methods {{
+    publishDir "${{params.outdir}}", mode: 'copy'
     input:
         path config_file
     output:
@@ -821,10 +976,15 @@ process methods {{
 }}
 
 workflow {{
-    generate_xml(Channel.fromPath(params.config_file))
-    run_beast(generate_xml.out)
-    diagnose(Channel.fromPath(params.config_file))
-    methods(Channel.fromPath(params.config_file))
+    // A channel can be consumed once, so each process gets its own view of the
+    // same files instead of sharing one channel (which Nextflow rejects with
+    // "channel has already been consumed").
+    generate_xml(
+        Channel.fromPath(params.config_file, checkIfExists: true){seq_channel_gen}
+    )
+    run_beast(generate_xml.out{seq_channel_run})
+    diagnose(Channel.fromPath(params.config_file, checkIfExists: true))
+    methods(Channel.fromPath(params.config_file, checkIfExists: true))
 }}
 '''
 

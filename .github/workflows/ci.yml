@@ -28,7 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Full history: the disclosed-defect registry asserts that every
+      # `fixed_in` version is a real tag, and a shallow clone carries only the
+      # tag that happened to be fetched. Without fetch-depth the invariant is
+      # silently skipped on every pull request (AUD-031).
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -57,33 +63,13 @@ jobs:
         # this, and the symptom is very hard to read from the run list.
         run: python .github/validate_workflows.py
 
-      - name: Type-check with mypy (ratchet)
-        # The ratchet used to sit at 20 while the tree carried 32 findings, which
-        # means the step was failing every run and guarding nothing: a gate that
-        # starts red cannot be raised or lowered meaningfully. The backlog is
-        # cleared now (unused imports, `Optional` sets compared with `<` and `&`,
-        # a stale `Optional` return on a function that always returns or raises,
-        # a `str` parameter rebound to `Path`, unannotated set/list literals, a
-        # heterogeneous range table, `plt.cm.<name>` outside the stubs), so the
-        # baseline is 0 and any new type error fails the gate outright.
-        #
-        # If a later change needs a temporary exception, raise MYPY_BASELINE in a
-        # commit that says why, then bring it back down.
-        env:
-          MYPY_BASELINE: 0
-        run: |
-          set -uo pipefail
-          errors="$(mypy 2>&1 | grep -cE 'error:' || true)"
-          echo "mypy reported $errors errors; baseline is $MYPY_BASELINE"
-          if [ "$errors" -gt "$MYPY_BASELINE" ]; then
-            echo "::error::mypy error count rose above the baseline ($errors > $MYPY_BASELINE)"
-            echo "Fix the new errors, or raise MYPY_BASELINE deliberately if the increase is intended."
-            mypy || true
-            exit 1
-          fi
-          if [ "$errors" -lt "$MYPY_BASELINE" ]; then
-            echo "::warning::mypy error count dropped to $errors - lower MYPY_BASELINE in .github/workflows/ci.yml to keep the ratchet tight"
-          fi
+      - name: Type-check with mypy
+        # `mypy` reads [tool.mypy] in pyproject.toml, which now covers
+        # `beast2py` *and* `tests` with `check_untyped_defs = true`. The ratchet
+        # this step used to run (MYPY_BASELINE) was removed with the backlog: a
+        # gate whose baseline is 0 does not need arithmetic, and the arithmetic
+        # hid the fact that unannotated function bodies were never checked.
+        run: mypy
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python-version }})
@@ -98,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@v7
@@ -125,7 +111,52 @@ jobs:
         # test_beast2_validation.py are skipped when no BEAST.base.jar is
         # found, and a silent skip used to look like full coverage.
         run: |
-          pytest tests/ -v -rs --cov=beast2py --cov-report=xml
+          set -o pipefail
+          pytest tests/ -v -rs --cov=beast2py --cov-report=xml \
+            | tee pytest-output.log
+
+      - name: Assert the skips are the expected ones
+        # A skip budget, not a skip count: every skip must be one of the
+        # documented reasons, and the BEAST2 integration tests must skip for
+        # exactly one reason -- "there is no runtime here". A test that starts
+        # skipping for a new reason (a missing fixture, an ImportError) would
+        # otherwise turn coverage into a number that looks fine.
+        run: |
+          set -euo pipefail
+          reasons="$(grep -oE 'SKIPPED \[[^]]*\] [^:]*: .*' pytest-output.log || true)"
+          allowed='BEAST2 integration check unavailable|snakemake is not installed|shallow clone|git tags are not available'
+          unexpected="$(printf '%s\n' "$reasons" | grep -vE "$allowed" | grep -v '^$' || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected skip reason(s):"
+            printf '%s\n' "$unexpected"
+            exit 1
+          fi
+          expected="$(pytest tests/test_beast2_validation.py --collect-only -q \
+            -p no:cacheprovider | grep -c '::' || true)"
+          # pytest aggregates identical skip reasons into a single summary line
+          # ("SKIPPED [19] ..."), so counting matching LINES reports 3 for the
+          # 21 integration tests. Sum the bracketed counts instead.
+          actual="$(grep -oE 'SKIPPED \[[0-9]+\].*: BEAST2 integration check unavailable' pytest-output.log \
+            | sed -E 's/^SKIPPED \[([0-9]+)\].*/\1/' \
+            | awk '{total += $1} END {print total + 0}' || true)"
+          echo "BEAST2 integration tests: $expected collected, $actual skipped for lack of a runtime"
+          if [ "$actual" -ne "$expected" ]; then
+            echo "::error::the BEAST2 integration tests did not all skip for the runtime reason"
+            exit 1
+          fi
+
+      - name: Enforce the coverage floor
+        # Branch coverage, measured at 82% on 2026-12-15 (api.py 72%,
+        # sequence.py 73%, main.py 79%); the floor is that number minus three
+        # points, so an ordinary change cannot fail on noise but a drop of a few
+        # points does. Raise it as the number rises.
+        # It runs on one leg only: the other legs exist to prove the code is
+        # portable, not to average four measurements of the same coverage.
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        run: |
+          pytest tests/ -q -p no:cacheprovider \
+            --cov=beast2py --cov-branch --cov-report=term-missing \
+            --cov-fail-under=79
 
       - name: Upload coverage
         uses: codecov/codecov-action@v7
@@ -253,8 +284,11 @@ jobs:
           # that only surface when the release-integrity tests execute.
           (cd "$tree" && python -m pip install --quiet pytest && \
             python -m pytest --collect-only -q -p no:cacheprovider tests/ | tail -1)
+          # No `-m "not slow"`: no marker by that name was ever registered, so
+          # the filter selected the same tests as no filter at all while
+          # suggesting a slow/fast split exists.
           (cd "$tree" && python -m pytest -q -p no:cacheprovider \
-            --ignore=tests/test_beast2_validation.py -m "not slow" \
+            --ignore=tests/test_beast2_validation.py \
             -k "release_integrity or coverage_fixtures" tests/)
       - name: Assert the licence files ship in the wheel
         # license-files in pyproject.toml (PEP 639) is what puts the MIT text
@@ -291,6 +325,47 @@ jobs:
           assert not stale, f"deprecated License :: classifiers still present: {stale}"
           PY
 
+  workflow-templates:
+    # The Snakemake/Nextflow templates are generated text that no test executes
+    # end to end unless an engine is installed, so a broken template used to be
+    # invisible until a user tried it (AUD-038). snakemake is not a test
+    # dependency -- it is a 30 MB graph that the library never imports -- so it
+    # is installed only here, and the tests skip elsewhere.
+    name: workflow-templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          # PyPI serves no `snakemake-minimal` distribution (the project 404s on
+          # both /pypi/ and /simple/); `snakemake` is the distribution that
+          # actually ships the CLI. 9.x requires Python >= 3.11, hence the 3.12
+          # interpreter above.
+          pip install "snakemake>=7"
+
+      - name: Dry-run the generated Snakemake workflow
+        run: |
+          pytest tests/test_review_a_fixes.py -q -rs \
+            -k "snakemake" -p no:cacheprovider
+
+      - name: Assert the Nextflow template keeps its contract
+        # Nextflow is a JVM daemon and not installable here; the structural
+        # assertions (publishDir, params.outdir, staged inputs) are what can be
+        # checked without it, and they are the parts the review found missing.
+        run: |
+          pytest tests/test_audit_20261215_fixes.py -q \
+            -k "nextflow or pipeline" -p no:cacheprovider
+
   # A single, stable check name for branch protection to require.
   #
   # Requiring the matrix legs directly would mean listing six
@@ -302,7 +377,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, integration, packaging]
+    needs: [lint, test, integration, packaging, workflow-templates]
     steps:
       - name: Assert every required job succeeded
         run: |
@@ -312,7 +387,8 @@ jobs:
             "lint=${{ needs.lint.result }}" \
             "test=${{ needs.test.result }}" \
             "integration=${{ needs.integration.result }}" \
-            "packaging=${{ needs.packaging.result }}"; do
+            "packaging=${{ needs.packaging.result }}" \
+            "workflow-templates=${{ needs.workflow-templates.result }}"; do
             name="${result%%=*}"
             value="${result#*=}"
             if [ "$value" != "success" ]; then

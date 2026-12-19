@@ -5,11 +5,13 @@
 #
 # 说明 / Notes
 # ----
-# * UCLN is emitted with normalize="true" and the *relative* rate multiplier
-#   distributed as LogNormal(M = 1 fixed, S = ucld.stdev); ucld.mean is the
-#   clock rate.  ucld.stdev is bounded in [0, 1] exactly as BEAUti does,
-#   because an unbounded rate standard deviation is the classic UCLN
-#   non-identifiability pathology.
+# * UCLN is emitted with meanInRealSpace="true", M fixed at 1 and the
+#   *relative* rate multiplier distributed as LogNormal(M = 1, S = ucld.stdev);
+#   ucld.mean is the clock rate.  ucld.stdev is bounded to [0, 1] in this
+#   example because the bound is set here on purpose: an unbounded rate
+#   standard deviation is the classic UCLN non-identifiability pathology, and
+#   this is this configuration's choice, not a BEAUti default that Beast2Py
+#   copies.  Raise or drop the bound if your data can identify it.
 # * Two nested calibrations (Hominina, Catarrhini) bracket the tree; both
 #   95% HPDs were computed with the tool's own compute_distribution_stats().
 # ============================================================

@@ -213,8 +213,11 @@ class TestPipelineGenerator:
     def test_snakemake_sequence_paths_are_relative_to_the_snakefile(self):
         """The generated Snakefile must not pin the pipeline to one machine.
 
-        Snakemake resolves input paths against the workflow directory, so an
-        absolute path here records the generating host and breaks on any other.
+        Snakemake resolves input and ``configfile`` paths against the workflow
+        directory, so an absolute path here records the generating host and
+        breaks on any other; an unstaged relative path points outside the
+        workflow directory entirely (AUD-015). Both the configuration and the
+        alignments are therefore staged beside the Snakefile.
         """
         config_path = self.tmpdir / "config.yaml"
         config_path.write_text(TEST_CONFIG_YAML)
@@ -222,13 +225,16 @@ class TestPipelineGenerator:
 
         output_dir = self.tmpdir / "pipeline"
         snakefile = PipelineGenerator.generate_snakemake(
-            config, output_dir=output_dir, config_file="config.yaml"
+            config, output_dir=output_dir, config_file=str(config_path)
         )
         content = Path(snakefile).read_text()
 
         assert "sequences = [" in content
         assert str(self.tmpdir) not in content, "absolute host path leaked into Snakefile"
-        assert "../test.fasta" in content
+        assert "'test.fasta'" in content
+        assert 'configfile: "config.yaml"' in content
+        assert (output_dir / "test.fasta").is_file(), "the alignment was not staged"
+        assert (output_dir / "config.yaml").is_file(), "the config was not staged"
 
     def test_snakemake_runs_from_a_relocated_workflow_directory(self):
         """A copied pipeline directory still points at its own sequence file."""
@@ -237,17 +243,16 @@ class TestPipelineGenerator:
         config = ConfigParser().parse(config_path)
         output_dir = self.tmpdir / "pipeline"
         PipelineGenerator.generate_snakemake(
-            config, output_dir=output_dir, config_file="config.yaml"
+            config, output_dir=output_dir, config_file=str(config_path)
         )
 
         moved = Path(tempfile.mkdtemp()) / "pipeline"
         shutil.copytree(output_dir, moved)
-        shutil.copy(self.tmpdir / "test.fasta", moved.parent / "test.fasta")
         content = (moved / "Snakefile").read_text()
         referenced = re.findall(r"'([^']*\.fasta)'", content)
         assert len(referenced) == 1
         target = os.path.realpath(str(moved / referenced[0]))
-        assert target == os.path.realpath(str(moved.parent / "test.fasta")), (
+        assert target == os.path.realpath(str(moved / "test.fasta")), (
             "Snakefile still points outside the relocated tree: %s" % referenced[0]
         )
 

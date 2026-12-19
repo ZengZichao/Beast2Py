@@ -34,11 +34,13 @@ Alternatively, use the module-level convenience functions::
 from __future__ import annotations
 
 import os
+import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 from .config import ConfigError, ConfigParser
 from .models import (
+    Alignment,
     BEASTConfig,
     CalibrationMethod,
     CalibrationPoint,
@@ -55,17 +57,31 @@ from .models import (
 )
 from .sequence import SequenceReader
 
+if TYPE_CHECKING:  # pragma: no cover - import cycle broken for type checkers only
+    from .diagnostics import Conflict, DiagnosticReport
+    from .validator import ValidationResult
+
 # ============================================================================
 # Type aliases
 # ============================================================================
 
-ConfigInput = Union[str, Dict[str, Any], BEASTConfig]
+ConfigInput = Union[str, "os.PathLike[str]", Dict[str, Any], BEASTConfig]
+"""Accepted configuration input.
+
+A path (``str`` or any ``os.PathLike``, which is what ``pathlib.Path`` is), an
+already-loaded dictionary, or a parsed :class:`BEASTConfig`. The ``PathLike``
+member was missing while the implementation already accepted it, so the type
+checker rejected `parse_config(Path(...))` on working code.
+"""
 """Type for configuration input: file path, dict, or BEASTConfig object."""
 
-__all__ = [
+__all__ = [  # noqa: F822  (the deprecated alias is served by __getattr__)
     "Beast2Py",
     "ConfigInput",
     "ConfigError",
+    "Beast2GateError",
+    "Beast2UnavailableError",
+    "Beast2ValidationError",
     "generate_xml",
     "quick_generate",
     "diagnose",
@@ -81,11 +97,87 @@ __all__ = [
 
 Everything here is a stable import target: ``Beast2Py`` plus the eleven
 module-level functions that mirror the CLI subcommands one for one, the
-``ConfigInput`` alias the arguments are typed against, and ``ConfigError``,
-which those functions raise for a bad configuration and which callers therefore
-need to be able to catch. ``from beast2py.api import *`` and the documentation
-both follow this list, so a name missing here is a name that is not public.
+``ConfigInput`` alias the arguments are typed against, and the exception types
+a caller needs in order to catch a bad configuration (``ConfigError``) or a
+BEAST2 live validation that did not pass (``Beast2ValidationError`` and its
+``Beast2UnavailableError`` subclass). ``from beast2py.api import *`` and the
+documentation both follow this list, so a name missing here is a name that is
+not public.
 """
+
+
+class Beast2ValidationError(RuntimeError):
+    """BEAST2's live validation (parse + model initialisation) did not pass.
+
+    The CLI distinguishes three outcomes -- passed, rejected, and *not
+    available* -- with exit codes 0, 1 and 2. The API used to raise a bare
+    ``RuntimeError`` for both non-pass outcomes, so a caller could only tell
+    them apart by parsing the message text.
+
+    The class was named ``Beast2GateError``; that spelling is kept as a
+    deprecated alias, so ``except Beast2GateError`` and
+    ``except Beast2ValidationError`` keep catching the same exceptions.
+
+    Attributes:
+        status: ``"failed"`` when BEAST2 rejected the model, ``"unavailable"``
+            when BEAST2 could not be reached.
+    """
+
+    status: str = "failed"
+
+    def __init__(self, message: str, status: Optional[str] = None):
+        """Store the message and the validation status.
+
+        Args:
+            message: Human-readable explanation.
+            status: Overrides the class-level default status.
+        """
+        super().__init__(message)
+        if status is not None:
+            self.status = status
+
+
+class Beast2UnavailableError(Beast2ValidationError):
+    """Validation was requested but BEAST2 could not be found.
+
+    Raised instead of silently writing an unvalidated file: a missing checker
+    is not a verdict about the model. Pass ``allow_unvalidated=True`` to accept
+    a structural-only result deliberately.
+    """
+
+    status = "unavailable"
+
+
+_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
+"""Old public spellings, mapped to the name that replaces them.
+
+Resolved through the module-level ``__getattr__`` below rather than bound as a
+plain alias, so importing or referencing the old name emits a
+``DeprecationWarning`` while still returning the very same object.
+"""
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve a deprecated public spelling (PEP 562).
+
+    Args:
+        name: Attribute looked up on this module.
+
+    Returns:
+        The object the deprecated name refers to.
+
+    Raises:
+        AttributeError: For any other missing attribute.
+    """
+    target = _DEPRECATED_NAMES.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    warnings.warn(
+        f"{__name__}.{name} is deprecated; use {target} instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return globals()[target]
 
 
 # ============================================================================
@@ -113,7 +205,7 @@ def _resolve_config(
     if isinstance(config, BEASTConfig):
         return config
 
-    if isinstance(config, str):
+    if isinstance(config, (str, os.PathLike)):
         parser = ConfigParser(base_dir=base_dir)
         return parser.parse(config)
 
@@ -163,6 +255,9 @@ class Beast2Py:
         config: ConfigInput,
         output: Optional[str] = None,
         force: bool = False,
+        beast2_validate: bool = False,
+        beast2_path: str = "beast",
+        allow_unvalidated: bool = False,
     ) -> str:
         """Generate BEAST2 XML from a configuration.
 
@@ -172,6 +267,13 @@ class Beast2Py:
                 the same validation gates as the CLI and is written only if
                 they all pass.
             force: Overwrite an existing output file (default: refuse).
+            beast2_validate: Also run Gate 3, the BEAST2 parse + model
+                initialisation check (the CLI's ``--beast2-validate``).
+            beast2_path: BEAST2 executable or a beast2_validate.sh script.
+            allow_unvalidated: With ``beast2_validate``, write the file even
+                when BEAST2 cannot be reached. Without it that case raises
+                :class:`Beast2UnavailableError` and writes nothing, matching the
+                CLI's exit code 2.
 
         Returns:
             The generated XML string.
@@ -183,6 +285,9 @@ class Beast2Py:
                 failed, or the file exists and ``force`` was not set. Nothing
                 is written in that case: writing first and gating afterwards
                 would leave a file on disk that never passed the checks.
+            Beast2UnavailableError: If Gate 3 was requested and BEAST2 could not
+                be reached (subclass of ``RuntimeError``).
+            Beast2ValidationError: If BEAST2 rejected the model.
 
         Example::
 
@@ -199,7 +304,28 @@ class Beast2Py:
         if output:
             from .main import validate_and_write
 
-            status = validate_and_write(xml_str, output, beast_config, force=force)
+            status = validate_and_write(
+                xml_str,
+                output,
+                beast_config,
+                beast2_validate=beast2_validate,
+                beast2_path=beast2_path,
+                beast2_optional=allow_unvalidated,
+                force=force,
+            )
+            if status == 3:
+                raise Beast2ValidationError(
+                    f"BEAST2 rejected the model in {output}; nothing was written. "
+                    f"See the validator output above.",
+                    status="failed",
+                )
+            if status == 2:
+                raise Beast2UnavailableError(
+                    f"Gate 3 (BEAST2 parse + initialisation) could not run for {output}; "
+                    f"nothing was written. Install BEAST2 v2.7.x, pass beast2_path, or "
+                    f"pass allow_unvalidated=True to accept a structural-only result.",
+                    status="unavailable",
+                )
             if status != 0:
                 raise ValueError(
                     f"Validation gates failed for {output}; nothing was written. "
@@ -227,6 +353,9 @@ class Beast2Py:
         name: Optional[str] = None,
         force: bool = False,
         data_type: str = "auto",
+        beast2_validate: bool = False,
+        beast2_path: str = "beast",
+        allow_unvalidated: bool = False,
     ) -> str:
         """Quick generation mode for single-partition analyses.
 
@@ -252,6 +381,11 @@ class Beast2Py:
                 points to quick mode agree on what an undeclared alignment is.
                 Declaring a protein model over nucleotide data (or the reverse)
                 is still caught by the parser's data-type cross-check.
+            beast2_validate: Also run Gate 3 (BEAST2 parse + initialisation).
+            beast2_path: BEAST2 executable or a beast2_validate.sh script.
+            allow_unvalidated: With ``beast2_validate``, accept a structural-only
+                pass when BEAST2 cannot be reached (raises
+                :class:`Beast2UnavailableError` otherwise).
 
         Returns:
             The generated XML string.
@@ -259,6 +393,9 @@ class Beast2Py:
         Raises:
             FileNotFoundError: If the alignment file is not found.
             ValueError: If parameters are invalid.
+            Beast2UnavailableError: If Gate 3 was requested and BEAST2 could not
+                be reached.
+            Beast2ValidationError: If BEAST2 rejected the model.
 
         Example::
 
@@ -362,7 +499,27 @@ class Beast2Py:
         # success.
         from .main import validate_and_write
 
-        status = validate_and_write(xml_str, output, beast_config, force=force)
+        status = validate_and_write(
+            xml_str,
+            output,
+            beast_config,
+            beast2_validate=beast2_validate,
+            beast2_path=beast2_path,
+            beast2_optional=allow_unvalidated,
+            force=force,
+        )
+        if status == 3:
+            raise Beast2ValidationError(
+                f"BEAST2 rejected the model in {output}; nothing was written.",
+                status="failed",
+            )
+        if status == 2:
+            raise Beast2UnavailableError(
+                f"Gate 3 (BEAST2 parse + initialisation) could not run for {output}; "
+                f"nothing was written. Install BEAST2 v2.7.x, pass beast2_path, or "
+                f"pass allow_unvalidated=True.",
+                status="unavailable",
+            )
         if status != 0:
             raise ValueError(f"Validation gates failed for {output}; nothing was written.")
 
@@ -379,7 +536,7 @@ class Beast2Py:
         run_sensitivity: bool = True,
         run_visualization: bool = True,
         report_path: Optional[str] = None,
-    ) -> Any:
+    ) -> "DiagnosticReport":
         """Run calibration diagnostics on a configuration.
 
         Performs calibration conflict detection, sensitivity analysis,
@@ -439,7 +596,7 @@ class Beast2Py:
     def detect_conflicts(
         self,
         config: ConfigInput,
-    ) -> List[Any]:
+    ) -> List["Conflict"]:
         """Detect calibration conflicts in a configuration.
 
         Args:
@@ -538,7 +695,7 @@ class Beast2Py:
         xml: Union[str, Path],
         beast2_validate: bool = False,
         beast2_path: str = "beast",
-    ) -> Any:
+    ) -> "ValidationResult":
         """Validate a BEAST2 XML file or string.
 
         Performs structural validation including XML well-formedness,
@@ -775,7 +932,7 @@ class Beast2Py:
 
     def parse_config(
         self,
-        config: Union[str, Dict[str, Any]],
+        config: ConfigInput,
     ) -> BEASTConfig:
         """Parse a YAML configuration file or dictionary.
 
@@ -828,7 +985,7 @@ class Beast2Py:
         format: str = "auto",
         data_type: str = "auto",
         alignment_id: str = "alignment",
-    ) -> Any:
+    ) -> Alignment:
         """Read a sequence alignment file.
 
         Args:
@@ -874,6 +1031,7 @@ class Beast2Py:
         beast2_validate: bool = False,
         beast2_path: str = "beast",
         force: bool = False,
+        allow_unvalidated: bool = False,
     ) -> Dict[str, Any]:
         """Generate BEAST2 XML with optional diagnostics and reproducibility artifacts.
 
@@ -889,6 +1047,11 @@ class Beast2Py:
             methods: Whether to generate a LaTeX methods description.
             beast2_validate: Whether to validate with BEAST2 -validate.
             beast2_path: Path to BEAST2 executable.
+            force: Overwrite an existing output file.
+            allow_unvalidated: With ``beast2_validate``, keep going when BEAST2
+                cannot be reached, recording ``beast2_validation["status"] =
+                "unavailable"`` in the result instead of raising
+                :class:`Beast2UnavailableError`.
 
         Returns:
             Dictionary with keys:
@@ -956,20 +1119,42 @@ class Beast2Py:
                 "status": status,
                 "output": output_msg,
             }
-            if not success:
-                raise RuntimeError(
+            if status == "unavailable" and allow_unvalidated:
+                # Deliberate opt-in: the file is written and the result records
+                # that BEAST2 never ran, so the caller cannot mistake it for a
+                # validated model.
+                pass
+            elif not success:
+                message = (
                     "BEAST2 validation failed; nothing was written. "
                     f"Status: {status}. Output:\n{output_msg}"
                 )
+                if status == "unavailable":
+                    raise Beast2UnavailableError(message, status="unavailable")
+                raise Beast2ValidationError(message, status="failed")
 
         # All requested gates passed: only now does the XML reach disk, and
         # the companion artifacts are created after it.
         from .main import validate_and_write
 
         write_status = validate_and_write(
-            xml_str, output, _resolve_config(config, self.base_dir), force=force
+            xml_str,
+            output,
+            _resolve_config(config, self.base_dir),
+            beast2_optional=allow_unvalidated,
+            force=force,
         )
         if write_status != 0:
+            if write_status == 2:
+                # Gate 3 was already handled above, so this is a freshly
+                # unavailable checker (a race with an installed/uninstalled
+                # BEAST2). Report it as unavailability, not as a bad model.
+                raise Beast2UnavailableError(
+                    f"BEAST2 could not be reached while writing {output}; nothing was "
+                    f"written. Pass allow_unvalidated=True to accept a structural-only "
+                    f"result.",
+                    status="unavailable",
+                )
             raise ValueError(f"Validation gates failed for {output}; nothing was written.")
         results["xml_path"] = output
 
@@ -1010,6 +1195,9 @@ def generate_xml(
     output: Optional[str] = None,
     base_dir: Optional[str] = None,
     force: bool = False,
+    beast2_validate: bool = False,
+    beast2_path: str = "beast",
+    allow_unvalidated: bool = False,
 ) -> str:
     """Generate BEAST2 XML from a configuration.
 
@@ -1018,6 +1206,10 @@ def generate_xml(
         output: Optional output file path.
         base_dir: Base directory for resolving relative paths.
         force: Overwrite an existing output file.
+        beast2_validate: Also run Gate 3 (BEAST2 parse + initialisation).
+        beast2_path: BEAST2 executable or a beast2_validate.sh script.
+        allow_unvalidated: Accept a structural-only pass when BEAST2 cannot be
+            reached instead of raising :class:`Beast2UnavailableError`.
 
     Returns:
         The generated XML string.
@@ -1028,7 +1220,14 @@ def generate_xml(
         xml = generate_xml("config.yaml", output="output.xml")
     """
     api = Beast2Py(base_dir=base_dir)
-    return api.generate_xml(config, output=output, force=force)
+    return api.generate_xml(
+        config,
+        output=output,
+        force=force,
+        beast2_validate=beast2_validate,
+        beast2_path=beast2_path,
+        allow_unvalidated=allow_unvalidated,
+    )
 
 
 def quick_generate(
@@ -1044,6 +1243,9 @@ def quick_generate(
     name: Optional[str] = None,
     force: bool = False,
     data_type: str = "auto",
+    beast2_validate: bool = False,
+    beast2_path: str = "beast",
+    allow_unvalidated: bool = False,
 ) -> str:
     """Quick generation mode for single-partition analyses.
 
@@ -1061,6 +1263,10 @@ def quick_generate(
         force: Overwrite an existing output file.
         data_type: "nucleotide", "aminoacid", or "auto" (default) to infer it
             from the residues present, as ``beast2py quick --data-type`` does.
+        beast2_validate: Also run Gate 3 (BEAST2 parse + initialisation).
+        beast2_path: BEAST2 executable or a beast2_validate.sh script.
+        allow_unvalidated: Accept a structural-only pass when BEAST2 cannot be
+            reached instead of raising :class:`Beast2UnavailableError`.
 
     Returns:
         The generated XML string.
@@ -1083,6 +1289,9 @@ def quick_generate(
         name=name,
         force=force,
         data_type=data_type,
+        beast2_validate=beast2_validate,
+        beast2_path=beast2_path,
+        allow_unvalidated=allow_unvalidated,
     )
 
 
@@ -1093,7 +1302,7 @@ def diagnose(
     run_visualization: bool = True,
     report_path: Optional[str] = None,
     base_dir: Optional[str] = None,
-) -> Any:
+) -> "DiagnosticReport":
     """Run calibration diagnostics on a configuration.
 
     Args:
@@ -1121,7 +1330,7 @@ def validate_xml(
     xml: Union[str, Path],
     beast2_validate: bool = False,
     beast2_path: str = "beast",
-) -> Any:
+) -> "ValidationResult":
     """Validate a BEAST2 XML file or string.
 
     Args:
@@ -1221,7 +1430,7 @@ def list_models() -> Dict[str, List[str]]:
 
 
 def parse_config(
-    config: Union[str, Dict[str, Any]],
+    config: ConfigInput,
     base_dir: Optional[str] = None,
 ) -> BEASTConfig:
     """Parse a YAML configuration file or dictionary.
@@ -1242,7 +1451,7 @@ def read_sequence(
     format: str = "auto",
     data_type: str = "auto",
     alignment_id: str = "alignment",
-) -> Any:
+) -> Alignment:
     """Read a sequence alignment file.
 
     Args:

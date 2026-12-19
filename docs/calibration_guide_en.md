@@ -64,10 +64,10 @@ calibrations:
 Use the `diagnose` command to detect:
 
 - **Temporal inconsistency**: A nested pair whose parent prior is *wholly* younger than its child prior. The detector reports an error only when the parent's 95% upper bound is younger than the child's 95% lower bound. Overlapping intervals are not reported, including a parent whose mean is younger than its child's: a soft parent prior with a long tail can have a younger mean and still be perfectly compatible. A root calibration (`taxa: null`) takes part as the parent of every other clade
-- **Prior similarity (descriptive, off by default)**: Two independent clades may legitimately have similar age priors. If you enable `diagnostics.prior_similarity` with an explicit `similarity_threshold`, the tool reports `prior_similarity` entries with severity `info`. They carry no merge recommendation and never block Gate 2. `OneOnX` has no defined mean or interval, so a pair involving it is reported as `unchecked`.
+- **Prior similarity (descriptive, off by default)**: Two independent clades may legitimately have similar age priors. If you enable `diagnostics.prior_similarity` with an explicit `similarity_threshold`, the tool reports `prior_similarity` entries with severity `info`. They carry no merge recommendation and never block the semantic check. `OneOnX` has no defined mean or interval, so a pair involving it is reported as `unchecked`.
 - **Monophyly conflict** (`topology`): Overlapping but non-nested taxon sets. This is an error only when both calibrations assert monophyly (`monophyletic: true`, the default); if one side sets `monophyletic: false` there is no topology constraint to violate, and the pair is reported as `unchecked` instead.
 
-The same conflict detection runs automatically as Gate 2 of `generate` and `quick`: when it reports an error-severity conflict, the gate writes nothing and the command exits non-zero.
+The same conflict detection runs automatically as the semantic check of `generate` and `quick`: when it reports an error-severity conflict, the command writes nothing and exits non-zero.
 
 ### 5. Run Sensitivity Analysis
 
@@ -91,7 +91,7 @@ This generates N+1 prior-only sampling XMLs (N is the number of calibrations): o
 
 **Problem**: Two calibrations specify incompatible time ranges for nested clades.
 
-**Solution**: Run `diagnose` to detect temporal conflicts, then adjust calibrations so parent clade ranges are older than child clade ranges. Note that `generate` refuses to write anything when Gate 2 reports an error-severity conflict, so a pipeline that exits 0 has already passed this check.
+**Solution**: Run `diagnose` to detect temporal conflicts, then adjust calibrations so parent clade ranges are older than child clade ranges. Note that `generate` refuses to write anything when the semantic check reports
 
 ### 3. Overly Narrow Priors
 

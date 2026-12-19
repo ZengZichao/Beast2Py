@@ -406,13 +406,16 @@ output: {file: out.xml}
 
 
 class TestC09LinkedToExclusion:
-    _SECOND_FASTA = """>taxonE
+    # Same taxon names as TEST_FASTA: Beast2Py assembles one shared tree for
+    # every partition, so a second alignment with a different taxon set is
+    # rejected (AUD-003) before the link rules this class is about are reached.
+    _SECOND_FASTA = """>taxonA
 ACGTACGTACGTACGTTTTGCAAGGCATCGATCGGG
->taxonF
+>taxonB
 ACGTACGTACGTAAGTTTTGCAAGGCATCGATCGGA
->taxonG
+>taxonC
 ACGAACGTACGTAAGTTTTGCAAGGCATCGATCGGG
->taxonH
+>taxonD
 ACGAACGTACGTAAGTTTTGCAAGGCATCGATCGGA
 """
 
@@ -494,7 +497,9 @@ class TestC10FixedClockRate:
             ),
         )
         config = ConfigParser().parse(cfg)
-        assert config.partitions[0].clock_model.clock_rate.estimate is False
+        rate = config.partitions[0].clock_model.clock_rate
+        assert rate is not None, "clock_rate was not parsed"
+        assert rate.estimate is False
 
     def test_note_records_the_fixed_rate_scale(self, tmp_path):
         cfg = _write(
@@ -537,7 +542,7 @@ class TestC11BDSkySamplingRate:
         config = ConfigParser().parse(cfg)
         root = ET.fromstring(XMLWriter(config).generate_xml())
         node = next(e for e in root.iter("parameter") if e.get("id") == "bdSkylineSamplingRate")
-        assert "upper" not in node.attrib or float(node.get("upper")) > 1.0
+        assert "upper" not in node.attrib or float(node.get("upper") or "0") > 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -915,13 +920,16 @@ class TestR07WorkflowTemplates:
 
         config = self._config(tmp_path)
         out_dir = tmp_path / "sm"
+        # The generator stages the configuration and the alignments itself
+        # (AUD-015), so the dry run must succeed without the test copying them
+        # in by hand -- that copy is what hid the missing staging.
         PipelineGenerator.generate_snakemake(
-            config, output_dir=str(out_dir), config_file="config.yaml"
+            config, output_dir=str(out_dir), config_file=str(tmp_path / "config.yaml")
         )
-        (out_dir / "config.yaml").write_text((tmp_path / "config.yaml").read_text())
-        (out_dir / "test.fasta").write_text(TEST_FASTA)
+        assert (out_dir / "config.yaml").is_file()
+        assert (out_dir / "test.fasta").is_file()
         proc = subprocess.run(
-            ["snakemake", "-n", "-c", "1"],
+            ["snakemake", "-n", "--cores", "1"],
             cwd=str(out_dir),
             capture_output=True,
             text=True,
