@@ -132,7 +132,10 @@ class XMLWriter:
             root.append(data_elem)
 
         # 2. TaxonSets for calibrations
-        defined_taxa: set = set()
+        # The tree's own TaxonSet declares every shared taxon (see
+        # ModelBuilder.build_state), so calibration sets reference those
+        # definitions instead of declaring a second Taxon with the same id.
+        defined_taxa: set = set(self.partition_mgr.get_shared_taxon_names())
         for cal in self.config.calibrations:
             if cal.taxa is not None:
                 root.append(CalibrationBuilder.build_taxonset(cal.taxa, cal.name, defined_taxa))

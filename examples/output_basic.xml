@@ -17,8 +17,8 @@
         <sequence taxon="Saimiri_sciureus">TACCACGTGGGTGGCTGTCGACCGGATATAGGCCTTTCTGAGTAACTCAGATGTAAAATACGGCGTTCTTTGAAGGGGCAGCCGAATGGGTATGTTTGCTTTAGCAGTTTAATACGCGACATTGCCTCTCACACTGGACGGGCATCTTAAGCCCTTCCATGGCATTTCGCATTATATTGTCTCCAGTAAACCACCTGAACGCTTTCTGCGCATATGACCAGATGCGCATGCATGCGATTCAACACCTGTTCCTAGGAACTGCGGGTATAGACTAGGATTCTACCACCTGACCTTTCGCAGCCGGTAATGGATAGTATCAACCCGGTCGGCGGGCGGGTCAGATCTATCTGGTCCATTTCCAACGTCTGACAGAATTAAATAAGGAGGTCTTGTCGAAACACTCGTACTCCCTAGACGGTAATGTGGGAAAGGGCACGGCACGGTCCCCTTCTGGTAAGCGAGCCATTTAGGTCGGGCTCGATGGATCCTGCTAACATCGCTTTTAGAGCTCTCCGTCAACAAAAATTTAGTCATTGCATGTTATGCAGGAAATTCAGGAAAATCATACCACCCTGACATACTGGTCGCACAATAGATTCTGATTATCTATTTTCCCACGAAATAATACTACCTTTGCGACTATGGACTTAGTCGGAAAAGCACTTCGAATCACGTCTCGGCTGCGGATCTCGCTCGTATCAACATGTGGAGTCGAGGAGTAAGGAAGCGAATGATAGGAGACTTCTTCTGTTGTGTTGGTTAAAGTCTTCAGGGCAACCTGCCAAACATGTTGAGCCCCGCGCTGCGGACCCAGCCTATATTCACCGCTGTTGGAACACTCGTGAGTGACCGGCCGATGACAATAAGATGAAGCCCCATATCGCCGAGTTCCGATCGG</sequence>
     </data>
     <taxonset spec="TaxonSet" id="homininaMRCA.taxonset">
-        <taxon spec="Taxon" id="Homo_sapiens"/>
-        <taxon spec="Taxon" id="Pan"/>
+        <taxon spec="Taxon" idref="Homo_sapiens"/>
+        <taxon spec="Taxon" idref="Pan"/>
     </taxonset>
     <distribution id="posterior" spec="CompoundDistribution">
         <distribution id="prior" spec="CompoundDistribution">
@@ -83,7 +83,20 @@
         </init>
         <state id="state" storeEvery="10000">
             <tree id="tree" name="stateNode" estimate="true">
-                <taxonset id="tree.taxonset" spec="TaxonSet" alignment="@alignment"/>
+                <taxonset id="tree.taxonset" spec="TaxonSet">
+                    <taxon spec="Taxon" id="Tarsius_syrichta"/>
+                    <taxon spec="Taxon" id="Lemur_catta"/>
+                    <taxon spec="Taxon" id="Homo_sapiens"/>
+                    <taxon spec="Taxon" id="Pan"/>
+                    <taxon spec="Taxon" id="Gorilla"/>
+                    <taxon spec="Taxon" id="Pongo"/>
+                    <taxon spec="Taxon" id="Hylobates"/>
+                    <taxon spec="Taxon" id="Macaca_fuscata"/>
+                    <taxon spec="Taxon" id="M_mulatta"/>
+                    <taxon spec="Taxon" id="M_fascicularis"/>
+                    <taxon spec="Taxon" id="M_sylvanus"/>
+                    <taxon spec="Taxon" id="Saimiri_sciureus"/>
+                </taxonset>
             </tree>
             <parameter id="birthRate" name="stateNode" value="1" dimension="1" estimate="true" lower="0"/>
             <parameter id="alignment.gammaShape" name="stateNode" value="0.5" dimension="1" estimate="true" lower="0"/>

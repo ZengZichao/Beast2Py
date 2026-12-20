@@ -77,24 +77,61 @@ runs:
           || echo "::warning::could not upgrade BEAST.base to v2.7.8; continuing on the v2.7.7 runtime"
         "$HOME/.beast/2.7/BEAST.base/2.7.7/bin/beast" -version || true
 
-    - name: Install BEAST2 add-ons used by the examples (non-fatal)
+    - name: Install BEAST2 add-ons used by the examples (pinned, fatal)
       # config_bd_skyline.yaml and config_nested_sampling.yaml reference
       # bdsky.evolution.speciation.BirthDeathSkylineModel and
       # nestedsampling.gss.NS. Without the jars those two integration cases
-      # SKIP (visible via -rs), which must never be read as a pass: the
-      # add-on-dependent specs are otherwise unverified.
+      # SKIP (visible via -rs), which must never be read as a pass.
       #
-      # NS 1.2.0's version.xml declares <depends on='MODEL_SELECTION' atleast='1.6.0'/>,
-      # so fetch the dependency NS advertises. Best-effort like the two fetches
-      # above: BEAST2's XMLParser resolves the classes a file names and does not
-      # enforce add-on package dependencies at parse time, so the
-      # nested_sampling case neither skips nor fails when MODEL_SELECTION is
-      # absent -- it is the parse gate, not the dependency graph.
+      # These archives are pinned by version and SHA-256 instead of using
+      # `beast -get`: that option does not exist on the BEAST 2.7.7 launcher
+      # (it answers "Unrecognized argument: -get"), so the previous best-effort
+      # steps warned and skipped on every run. BEAST2 2.7 installs a package at
+      # ``~/.beast/2.7/<Package>`` with no version segment; the archive zips
+      # unpack ``version.xml`` and ``lib/`` at their root, so unzipping into
+      # that directory is the layout PackageManager.loadExternalJars expects.
+      # NS declares MODEL_SELECTION as a dependency, so all three are installed.
       shell: bash
       if: inputs.install-addons == 'true'
       run: |
-        BEAST="$HOME/.beast/2.7/BEAST.base/2.7.7/bin/beast"
-        "$BEAST" -get BDSKY v1.5.1 || echo "::warning::BDSKY add-on not installed; bd_skyline example will be skipped"
-        "$BEAST" -get NS || echo "::warning::nested-sampling add-on not installed; nested_sampling example will be skipped"
-        "$BEAST" -get MODEL_SELECTION || echo "::warning::MODEL_SELECTION add-on not installed; NS's declared dependency stays unmet, which the parse gate does not check"
-        ls ~/.beast/2.7 || true
+        set -euo pipefail
+        root="$HOME/.beast/2.7"
+        fetch() {
+          name="$1"; version="$2"; url="$3"; checksum="$4"
+          archive="$(mktemp)"
+          curl -fsSL -o "$archive" "$url"
+          echo "$checksum  $archive" | sha256sum -c -
+          test -n "$name" && test -n "$version" && test -n "$root"
+          test "$root" != "/"
+          rm -rf -- "$root/$name"
+          mkdir -p "$root/$name"
+          unzip -oq "$archive" -d "$root/$name"
+          rm -f -- "$archive"
+          test -f "$root/$name/version.xml" || {
+            echo "::error::$name archive has no version.xml"; exit 1;
+          }
+          grep -qE "version=['\"]$version['\"]" "$root/$name/version.xml" || {
+            echo "::error::$name is not version $version"; cat "$root/$name/version.xml"; exit 1;
+          }
+          compgen -G "$root/$name/lib/*.jar" >/dev/null || {
+            echo "::error::$name archive has no lib/*.jar"; ls -la "$root/$name"; exit 1;
+          }
+          echo "installed $name $version"
+        }
+        fetch BDSKY 1.5.1 \
+          "https://github.com/BEAST2-Dev/bdsky/releases/download/v1.5.1/BDSKY.v1.5.1.zip" \
+          "eb3baf9e078c333cf2626b62741da645b925b73c2b2ca0c9dbf94d405363fb52"
+        fetch NS 1.2.2 \
+          "https://github.com/BEAST2-Dev/nested-sampling/releases/download/v1.2.0/NS.package.v1.2.2.zip" \
+          "6c90dbff630a472ddac430670c6a144769444c21422f216c5393cd44a1658505"
+        fetch MODEL_SELECTION 1.6.2 \
+          "https://github.com/BEAST2-Dev/model-selection/releases/download/v1.6.0/MODEL_SELECTION.addon.v1.6.2.zip" \
+          "797a4db8a8a9eb2a39438b84e33035cb31a0b72b1910a9c887d1ff9d5bf4fb01"
+        # The launcher prints the package list it actually loaded; capture it so
+        # the job log shows which versions Gate 3 validated against.
+        "$HOME/.beast/2.7/BEAST.base/2.7.7/bin/beast" -version | tee /tmp/beast-version.txt
+        for pkg in BDSKY NS MODEL_SELECTION; do
+          grep -q "$pkg" /tmp/beast-version.txt || {
+            echo "::error::$pkg is not loaded by BEAST2"; cat /tmp/beast-version.txt; exit 1;
+          }
+        done

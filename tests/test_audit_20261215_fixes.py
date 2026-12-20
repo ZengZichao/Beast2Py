@@ -304,32 +304,99 @@ class TestTemporalImpossibility:
 
 
 class TestSharedTaxonSpace:
-    def test_partitions_with_different_taxa_are_rejected(self, tmp_path):
-        (tmp_path / "a.fasta").write_text(TEST_FASTA, encoding="utf-8")
-        (tmp_path / "b.fasta").write_text(
-            ">taxonX\nACGTACGTACGTACGT\n>taxonY\nACGTACGTACGTACGA\n", encoding="utf-8"
+    @staticmethod
+    def _config(*, second_alignment: bool = True, second_partition: bool = True) -> str:
+        alignments = "  - {id: a, file: a.fasta, data_type: nucleotide}\n"
+        if second_alignment:
+            alignments += "  - {id: b, file: b.fasta, data_type: nucleotide}\n"
+        partitions = (
+            "  - id: a\n"
+            "    site_model: {substitution_model: {type: hky}}\n"
+            "    clock_model: {type: strict}\n"
+            "    tree: shared\n"
         )
+        if second_partition:
+            partitions += (
+                "  - id: b\n"
+                "    site_model: {substitution_model: {type: hky}}\n"
+                "    clock_model: {type: strict}\n"
+                "    tree: shared\n"
+            )
+        return (
+            f"alignments:\n{alignments}"
+            f"partitions:\n{partitions}"
+            "tree_prior: {type: yule}\n"
+            "mcmc: {chain_length: 10000}\n"
+            "output: {file: out.xml}\n"
+        )
+
+    def _write(self, tmp_path, first: str, second: str, **kwargs):
+        (tmp_path / "a.fasta").write_text(first, encoding="utf-8")
+        (tmp_path / "b.fasta").write_text(second, encoding="utf-8")
         path = tmp_path / "config.yaml"
-        path.write_text(
-            """alignments:
-  - {id: a, file: a.fasta, data_type: nucleotide}
-  - {id: b, file: b.fasta, data_type: nucleotide}
-partitions:
-  - id: a
-    site_model: {substitution_model: {type: hky}}
-    clock_model: {type: strict}
-    tree: shared
-  - id: b
-    site_model: {substitution_model: {type: hky}}
-    clock_model: {type: strict}
-    tree: shared
-tree_prior: {type: yule}
-mcmc: {chain_length: 10000}
-output: {file: out.xml}
-""",
-            encoding="utf-8",
+        path.write_text(self._config(**kwargs), encoding="utf-8")
+        return path
+
+    def test_partitions_with_different_taxa_are_rejected(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            TEST_FASTA,
+            ">taxonX\nACGTACGTACGTACGT\n>taxonY\nACGTACGTACGTACGA\n",
         )
         with pytest.raises(ConfigError, match="share a taxon set"):
+            ConfigParser().parse(path)
+
+    def test_the_same_taxa_in_a_different_order_is_accepted(self, tmp_path):
+        reordered = """>taxonD
+ACGAACGTACGTAAGTTTTGCAAGGCATCGATCGGA
+>taxonB
+ACGTACGTACGTAAGTTTTGCAAGGCATCGATCGGA
+>taxonA
+ACGTACGTACGTACGTTTTGCAAGGCATCGATCGGG
+>taxonC
+ACGAACGTACGTAAGTTTTGCAAGGCATCGATCGGG
+"""
+        config = ConfigParser().parse(self._write(tmp_path, TEST_FASTA, reordered))
+        root = ET.fromstring(XMLWriter(config).generate_xml())
+        tree_taxonset = next(
+            e for e in root.iter() if e.tag == "taxonset" and e.get("id") == "tree.taxonset"
+        )
+        assert {child.get("id") for child in tree_taxonset} == {
+            "taxonA",
+            "taxonB",
+            "taxonC",
+            "taxonD",
+        }
+        assert not [child for child in tree_taxonset if child.get("idref")]
+
+    def test_missing_taxa_are_named_in_the_error(self, tmp_path):
+        short = TEST_FASTA.replace(">taxonD\nACGAACGTACGTAAGTTTTGCAAGGCATCGATCGGA\n", "")
+        path = self._write(tmp_path, TEST_FASTA, short)
+        with pytest.raises(ConfigError) as excinfo:
+            ConfigParser().parse(path)
+        message = str(excinfo.value)
+        assert "share a taxon set" in message
+        assert "missing taxonD" in message
+        assert "one shared tree" in message
+
+    def test_extra_taxa_are_named_in_the_error(self, tmp_path):
+        extra = TEST_FASTA + ">taxonE\nACGTACGTACGTAAGTTTTGCAAGGCATCGATCGGG\n"
+        path = self._write(tmp_path, TEST_FASTA, extra)
+        with pytest.raises(ConfigError) as excinfo:
+            ConfigParser().parse(path)
+        message = str(excinfo.value)
+        assert "share a taxon set" in message
+        assert "unexpected taxonE" in message
+        assert "one shared tree" in message
+
+    def test_an_unpartitioned_alignment_is_checked_too(self, tmp_path):
+        path = self._write(
+            tmp_path,
+            TEST_FASTA,
+            ">taxonX\nACGTACGTACGTACGT\n>taxonY\nACGTACGTACGTACGA\n",
+            second_partition=False,
+        )
+        with pytest.raises(ConfigError, match="alignment 'b'.*missing taxonA"):
             ConfigParser().parse(path)
 
 

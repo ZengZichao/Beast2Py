@@ -12,7 +12,6 @@ from __future__ import annotations
 import copy
 import html
 import os
-import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
@@ -157,34 +156,6 @@ def semantic_check_scope_html() -> str:
         "<p>Pairs that could not be compared are counted separately as "
         "<code>unchecked</code> and are never reported as passes.</p>"
     )
-
-
-def gate2_scope_lines() -> List[str]:
-    """Deprecated alias for :func:`semantic_check_scope_lines`.
-
-    Returns:
-        The same lines the new name returns.
-    """
-    warnings.warn(
-        "gate2_scope_lines() is deprecated; use semantic_check_scope_lines() instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return semantic_check_scope_lines()
-
-
-def gate2_scope_html() -> str:
-    """Deprecated alias for :func:`semantic_check_scope_html`.
-
-    Returns:
-        The same HTML fragment the new name returns.
-    """
-    warnings.warn(
-        "gate2_scope_html() is deprecated; use semantic_check_scope_html() instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return semantic_check_scope_html()
 
 
 # ============================================================================

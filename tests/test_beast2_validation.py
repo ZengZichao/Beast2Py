@@ -73,11 +73,18 @@ def _generate_xml_from_config(config_path: Union[str, Path], output_path: Path):
 
 
 def _find_addon_jar(package_dir_name: str, env_var: str):
-    """Locate an installed BEAST2 add-on jar, if any."""
+    """Locate an installed BEAST2 add-on jar, if any.
+
+    BEAST2 2.7 installs a package directly under ``~/.beast/2.7/<Package>``
+    (``PackageManager.getPackageDir`` adds no version segment) and keeps older
+    versions under an ``archive`` directory one level down. Both layouts are
+    probed so the detection matches what BEAST2 itself loads.
+    """
     env_jar = os.environ.get(env_var)
     if env_jar and Path(env_jar).exists():
         return Path(env_jar)
-    jars = sorted(Path.home().glob(f".beast/2.7/{package_dir_name}/*/lib/*.jar"))
+    root = Path.home() / ".beast" / "2.7" / package_dir_name
+    jars = sorted(root.glob("lib/*.jar")) + sorted(root.glob("*/lib/*.jar"))
     return jars[-1] if jars else None
 
 
@@ -141,11 +148,30 @@ def _config_addon_available(config_name: str) -> bool:
     requirement = ADDON_REQUIREMENTS.get(config_name)
     if requirement is None:
         return True
-    return _find_addon_jar(*requirement) is not None
+    if _find_addon_jar(*requirement) is not None:
+        return True
+    if os.environ.get("BEAST2_REQUIRE_ADDONS") == "1":
+        # CI installs these packages on purpose. A missing jar there means the
+        # install regressed, and a skip would hide that behind a green run.
+        pytest.fail(
+            f"BEAST2 add-on required by {config_name} is not installed "
+            f"({requirement[0]}); BEAST2_REQUIRE_ADDONS=1 forbids skipping it"
+        )
+    return False
 
 
 def _list_example_configs():
     return sorted(EXAMPLES_DIR.glob("config_*.yaml"))
+
+
+def test_a_required_addon_that_is_missing_fails_instead_of_skipping(monkeypatch):
+    """CI sets BEAST2_REQUIRE_ADDONS=1, so a failed install cannot look green."""
+    monkeypatch.setattr("tests.test_beast2_validation._find_addon_jar", lambda *a: None)
+    monkeypatch.delenv("BEAST2_REQUIRE_ADDONS", raising=False)
+    assert _config_addon_available("config_bd_skyline.yaml") is False
+    monkeypatch.setenv("BEAST2_REQUIRE_ADDONS", "1")
+    with pytest.raises(pytest.fail.Exception, match="BEAST2_REQUIRE_ADDONS=1"):
+        _config_addon_available("config_bd_skyline.yaml")
 
 
 @skip_if_no_beast2

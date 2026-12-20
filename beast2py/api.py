@@ -34,7 +34,6 @@ Alternatively, use the module-level convenience functions::
 from __future__ import annotations
 
 import os
-import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
@@ -75,11 +74,10 @@ checker rejected `parse_config(Path(...))` on working code.
 """
 """Type for configuration input: file path, dict, or BEASTConfig object."""
 
-__all__ = [  # noqa: F822  (the deprecated alias is served by __getattr__)
+__all__ = [
     "Beast2Py",
     "ConfigInput",
     "ConfigError",
-    "Beast2GateError",
     "Beast2UnavailableError",
     "Beast2ValidationError",
     "generate_xml",
@@ -114,10 +112,6 @@ class Beast2ValidationError(RuntimeError):
     ``RuntimeError`` for both non-pass outcomes, so a caller could only tell
     them apart by parsing the message text.
 
-    The class was named ``Beast2GateError``; that spelling is kept as a
-    deprecated alias, so ``except Beast2GateError`` and
-    ``except Beast2ValidationError`` keep catching the same exceptions.
-
     Attributes:
         status: ``"failed"`` when BEAST2 rejected the model, ``"unavailable"``
             when BEAST2 could not be reached.
@@ -146,38 +140,6 @@ class Beast2UnavailableError(Beast2ValidationError):
     """
 
     status = "unavailable"
-
-
-_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
-"""Old public spellings, mapped to the name that replaces them.
-
-Resolved through the module-level ``__getattr__`` below rather than bound as a
-plain alias, so importing or referencing the old name emits a
-``DeprecationWarning`` while still returning the very same object.
-"""
-
-
-def __getattr__(name: str) -> Any:
-    """Resolve a deprecated public spelling (PEP 562).
-
-    Args:
-        name: Attribute looked up on this module.
-
-    Returns:
-        The object the deprecated name refers to.
-
-    Raises:
-        AttributeError: For any other missing attribute.
-    """
-    target = _DEPRECATED_NAMES.get(name)
-    if target is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    warnings.warn(
-        f"{__name__}.{name} is deprecated; use {target} instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return globals()[target]
 
 
 # ============================================================================

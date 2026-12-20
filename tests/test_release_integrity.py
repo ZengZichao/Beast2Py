@@ -938,16 +938,10 @@ class TestPublicSurface:
             assert name in beast2py.__all__, "%s is importable but not declared public" % name
 
     def test_both_public_surfaces_are_declared_and_honest(self):
-        import warnings
-
         import beast2py.api as api
 
         for mod in (beast2py, api):
-            # The deprecated ``Beast2GateError`` spelling is still promised and
-            # still resolves, but resolving it warns by design.
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
-                promised = [n for n in mod.__all__ if not hasattr(mod, n)]
+            promised = [n for n in mod.__all__ if not hasattr(mod, n)]
             assert not promised, "%s.__all__ promises %s that the module lacks" % (
                 mod.__name__,
                 promised,
