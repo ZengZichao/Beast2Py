@@ -137,8 +137,11 @@ jobs:
             printf '%s\n' "$unexpected"
             exit 1
           fi
-          expected="$(pytest tests/test_beast2_validation.py --collect-only -q \
-            -p no:cacheprovider | grep -c '::' || true)"
+          # Only the tests behind `skip_if_no_beast2` are expected to skip for
+          # the runtime reason: the module-level add-on contract test always
+          # runs. Counting the whole module would expect one extra skip.
+          expected="$(pytest tests/test_beast2_validation.py::TestBEAST2Validation \
+            --collect-only -q -p no:cacheprovider | grep -c '::' || true)"
           # pytest aggregates identical skip reasons into a single summary line
           # ("SKIPPED [19] ..."), so counting matching LINES reports 3 for the
           # 21 integration tests. Sum the bracketed counts instead.
