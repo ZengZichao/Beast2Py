@@ -408,13 +408,14 @@ The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (
 
 If you use Beast2Py in your research, please cite the software:
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.3.0. Zenodo. https://doi.org/10.5281/zenodo.23088756
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.3.0. Zenodo. https://doi.org/10.5281/zenodo.25448533
 
 Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
 
 The repository is archived on Zenodo. The concept DOI
 [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) always resolves to
 the latest archived version. Version DOIs are
+[10.5281/zenodo.25448533](https://doi.org/10.5281/zenodo.25448533) for v0.3.0,
 [10.5281/zenodo.25437499](https://doi.org/10.5281/zenodo.25437499) for v0.2.2,
 [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566) for v0.2.1,
 [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583) for v0.2.0,
