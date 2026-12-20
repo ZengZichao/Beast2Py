@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use Beast2Py in your research, please cite it using the metadata below."
 title: Beast2Py
-version: 0.2.2
-date-released: "2026-12-19"
+version: 0.3.0
+date-released: "2026-12-20"
 license: MIT AND LGPL-2.1-only
 identifiers:
   - type: doi
@@ -22,7 +22,7 @@ identifiers:
     description: Zenodo version-specific DOI for version 0.2.1
   - type: doi
     value: 10.5281/zenodo.25437499
-    description: Zenodo version-specific DOI for version 0.2.2 (this release)
+    description: Zenodo version-specific DOI for version 0.2.2
 authors:
   - family-names: Zeng
     given-names: Zichao

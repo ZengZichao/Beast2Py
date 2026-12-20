@@ -11,6 +11,9 @@
 #   后验。解析器现在拒绝两个 partition 指向同一个 file-backed alignment。
 # * 这里 site model 与 clock 都用 linked_to 链接到 codon12（"全链接"写法）；
 #   只链接时钟、不链接取代模型的场景见 config_multi_partition.yaml。
+# * 所有 alignment / partition 共用一棵树，因此必须包含完全相同的 taxa 名称；
+#   本示例全部取自同一份 primates.fasta，天然满足。多份独立基因文件若 taxa
+#   不一致，解析器会拒绝配置并列出缺失/多余的 taxa，需拆成独立分析。
 # * hyperpriors：lognormal 校准的 S（对数尺度形状参数）本身作为待估参数，
 #   给它一个 LogNormal(median 0.4, S=0.3) 先验。
 #   键名必须是该分布**真实存在**的参数名（lognormal -> M/S），否则会报错。
@@ -26,7 +29,7 @@ metadata:
   author: "Beast2Py"
   date: "2026-08-01"
   beast2_version: "2.7.7"
-  tool_version: "0.2.2"
+  tool_version: "0.3.0"
 
 # --- 序列数据（母本比对 + 两个互不相交的密码子分区） ---
 alignments:

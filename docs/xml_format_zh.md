@@ -117,6 +117,8 @@ beast.base.evolution.alignment:beast.base.evolution.speciation:beast.pkgmgmt:bea
 
 共享的时钟只写出一次，并带上自己的 `id`，其余分区用 `idref` 指向它（共享位点模型同理）。所有分区都装配在**同一棵** `tree="@tree"` 上：逐分区拓扑尚未实现，解析器会直接拒绝 `tree: separate`，而不是静默地把各分区的树链接起来，因此产出文件里绝不会出现多个 `<tree>` 状态节点。
 
+这棵树为整个分析只携带一套 `<taxonset>`，因此**每个 `<data>` 元素必须包含完全相同的 taxa 名称**。解析器在生成任何 XML 之前就检查这一点：不一致的比对会被拒绝，错误以 `Alignments do not share a taxon set: …` 开头，随后列出缺失与多余的 taxa——否则就会得到一棵静默漏掉某些比对所带 taxa 的树。taxa 集合不同的比对属于独立分析，每个集合各写一份配置。
+
 ## 校准分布
 
 所有分布支持 `offset` 属性（默认 0.0）。下表 `spec` 列给出类名；实际写入 XML 的是全限定形式，例如 `beast.base.inference.distribution.LogNormalDistributionModel`。
@@ -166,7 +168,7 @@ UCLN 与 UCE 共用 `UCRelaxedClockModel` 这个 spec，区别只在分支速率
 工具在 XML 注释中嵌入分析指纹：
 
 ```xml
-<!-- Analysis Fingerprint: B2P-76f6fe2f6850-0.2.2 | Data: 72a8314e0bde0640 -->
+<!-- Analysis Fingerprint: B2P-447f05c2ce86-0.3.0 | Data: 72a8314e0bde0640 -->
 ```
 
 格式：`B2P-{config_hash_12chars}-{tool_version} | Data: {data_hash_16chars}`。

@@ -1,6 +1,6 @@
 # Beast2Py 使用手册
 
-- **版本：** 0.2.2
+- **版本：** 0.3.0
 - **作者：** 曾子超 (Zichao Zeng) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **日期：** 2026 年
 
@@ -49,7 +49,7 @@ Beast2Py 从 YAML 配置生成完整的 BEAST2 XML，支持的模型包括：
 - 4 种时钟模型：严格时钟、UCLN、UCE、RLC
 - 8 种树先验：Yule、CalibratedYule、Birth-Death、溯祖（恒定种群大小）与溯祖（指数增长）、Bayesian Skyline、EBSP、BD Skyline Serial
 
-该工具支持多分区分析（含密码子分区），可在各分区之间链接或断开模型；所有分区都装配在同一棵链接拓扑上（见[第 12 节](#12-多分区分析)）。
+该工具支持多分区分析（含密码子分区），可在各分区之间链接或断开模型；所有分区都装配在同一棵链接拓扑上，因此每条比对、每个分区都必须使用完全相同的 taxa（见[第 12 节](#12-多分区分析)）。
 
 诊断方面，Beast2Py 提供结构化的校准诊断（同一节点矛盾、嵌套时间顺序、相交非嵌套单系，并显式报告 unchecked 配对）和先验敏感性分析（留一法 XML 生成）。此外，工具还支持校准分布可视化、分析指纹、方法学描述自动生成，以及 Snakemake/Nextflow 工作流模板生成（生成的是文件本身，测试套件不会端到端执行它们）。
 
@@ -130,14 +130,14 @@ pip install -e ".[dev]"
 ```bash
 # 检查版本
 beast2py --version
-# 输出: Beast2Py v0.2.2
+# 输出: Beast2Py v0.3.0
 
 # 列出支持的模型
 beast2py list-models
 
 # 验证 Python API
 python3 -c "import beast2py; print(beast2py.__version__)"
-# 输出: 0.2.2
+# 输出: 0.3.0
 ```
 
 未安装时，在克隆出的仓库根目录下，所有命令都可以改用 `python3 -m beast2py.main <子命令>` 运行。两种形式走的是同一个入口（`[project.scripts] beast2py = "beast2py.main:main"`）。
@@ -648,28 +648,28 @@ beast2py fingerprint \
 | `--output` | `-o` | 否 | 仅打印标识符 | 输出 JSON 文件路径。不给时只在标准错误上打印 `Fingerprint: B2P-…`，标准输出没有 JSON |
 | `--verbose` | `-v` | 否 | False | 显示详细指纹信息 |
 
-**指纹格式：** `B2P-{配置哈希前 12 位}-{工具版本}`，例如 `B2P-76f6fe2f6850-0.2.2`。该标识符**不含日期与时区**，因此同一配置在同一比对数据上重跑，总能复现相同的标识符。12 个十六进制字符即 48 位摘要：按生日界估算，出现一次碰撞的概率达到 50% 需要 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ 个不同分析——即约 2 × 10⁷，而不是开方捷径给出的 2**24 = 1.7 × 10⁷。它是变更检测令牌，不是全局唯一键。
+**指纹格式：** `B2P-{配置哈希前 12 位}-{工具版本}`，例如 `B2P-447f05c2ce86-0.3.0`。该标识符**不含日期与时区**，因此同一配置在同一比对数据上重跑，总能复现相同的标识符。12 个十六进制字符即 48 位摘要：按生日界估算，出现一次碰撞的概率达到 50% 需要 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ 个不同分析——即约 2 × 10⁷，而不是开方捷径给出的 2**24 = 1.7 × 10⁷。它是变更检测令牌，不是全局唯一键。
 
 **指纹 JSON 文件内容**（`beast2py fingerprint -o`，对 `examples/config_basic.yaml` 的实测输出）：
 
 ```json
 {
-  "fingerprint": "B2P-76f6fe2f6850-0.2.2",
-  "config_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
-  "full_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
+  "fingerprint": "B2P-447f05c2ce86-0.3.0",
+  "config_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
+  "full_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
   "data_hash": "72a8314e0bde0640",
   "hash_bits": 48,
   "collision_note": "The identifier truncates the configuration digest to 48 bits; a 50% chance of one collision needs sqrt(2 * 2**48 * ln 2), about 1.98e+07 distinct analyses, so it is a change-detection token rather than a globally unique key.",
-  "tool_version": "0.2.2",
+  "tool_version": "0.3.0",
   "beast2_version": "2.7.7",
-  "generation_time": "2026-12-15T20:10:57.026200",
+  "generation_time": "2026-12-20T16:40:06.340769",
   "analysis_name": "primates_basic_calibration"
 }
 ```
 
 该文件共 **10** 个键。`generate --fingerprint` 会多写第 11 个键 `xml_digest`，其值是实际写出那份 XML 的 SHA-256；只有这条路径有它，因为 `fingerprint` 从不组装 XML（因此它始终是一条快速、只读的命令）。
 
-上述 `generation_time` 是采集该样本的时刻；标识符本身不含时间成分，同一配置在同一比对数据上重跑总得到 `B2P-76f6fe2f6850-0.2.2`。
+上述 `generation_time` 是采集该样本的时刻；标识符本身不含时间成分，同一配置在同一比对数据上重跑总得到 `B2P-447f05c2ce86-0.3.0`。
 
 `data_hash` 由每条比对内容的摘要再汇总而成，取前 16 位，会作为 `| Data: {hash16}` 附在 XML 的指纹注释里。`generation_time` **只**出现在这个侧车文件中；XML 本体带的是无时间戳的注释（见[第 15.1 节](#151-分析指纹)）。
 
@@ -972,7 +972,7 @@ metadata:
   author: "你的名字"                     # 作者（可选）
   date: "2026-08-01"                    # 自由文本日期（可选）
   beast2_version: "2.7.8"              # 写入方法学描述的 BEAST2 版本（默认 2.7.8）
-  tool_version: "0.2.2"                # Beast2Py 版本（默认取运行中的包版本，0.2.2）
+  tool_version: "0.3.0"                # Beast2Py 版本（默认取运行中的包版本，0.3.0）
   embed_fingerprint: true              # 此处与 `output` 中均可写；`output` 中的同名键优先
 
 # === 序列数据 ===
@@ -1575,6 +1575,24 @@ partitions:
     tree: "shared"
 ```
 
+**所有比对必须使用同一套 taxa。** Beast2Py 为每条比对、每个分区装配**一棵共享树**，
+而这棵树只有一套 `TaxonSet`。因此上面的 `gene1.fasta` 与 `gene2.fasta` 必须包含完全
+相同的 taxa 名称。若不一致，解析器会拒绝该配置，并分别列出两边的差异：第一份比对有、
+出错的那份缺失的 taxa，以及出错的那份额外携带的 taxa：
+
+```text
+Configuration error: Alignments do not share a taxon set: alignment 'gene2' (partition
+'gene2') has missing gorilla; unexpected gibbon. The reference alignment 'gene1' has
+[gorilla, human, chimp, ...]. Beast2Py assembles every alignment and partition on one
+shared tree, so that tree's TaxonSet is this single common taxon set and cannot be chosen
+per alignment; BEAST2 would otherwise reject the analysis later with 'Could not find
+sequence ... in the alignment'. Give every alignment exactly the same taxon names, or run
+one analysis per taxon set.
+```
+
+若不同比对确实覆盖不同的 taxa 集合，请把它们拆成独立分析：每个 taxa 集合一份配置，
+而不是硬塞进同一棵共享树。
+
 ### 12.2 密码子分区
 
 使用 `FilteredAlignment` 实现密码子分区，基于同一序列文件的不同位点子集：
@@ -1648,7 +1666,7 @@ is an error. Remove the 'tree' key to analyse the shared topology, or run one
 analysis per independent partition.
 ```
 
-`tree: <某个 partition id>` 同样会遭到拒绝，错误信息一致。需要注意的后果是：本版本的多基因座分析假定单棵共享的物种树/基因树，每个分区的松弛时钟也索引同一棵树。独立基因树（`*BEAST`、StarDivergence 用例）在路线图上，本版本尚未实现。
+`tree: <某个 partition id>` 同样会遭到拒绝，错误信息一致。需要注意的后果是：本版本的多基因座分析假定单棵共享的物种树/基因树，每个分区的松弛时钟也索引同一棵树。由于这棵树只有一套 `TaxonSet`，每条比对、每个分区还必须命名**完全相同的 taxa**；不一致的配置会被拒绝，并列出缺失与多余的 taxa（见[第 12.1 节](#121-多个序列文件)），taxa 集合不同的数据请拆成独立分析。独立基因树（`*BEAST`、StarDivergence 用例）在路线图上，本版本尚未实现。
 
 ---
 
@@ -1832,7 +1850,7 @@ diagnostics:
 
 ### 15.1 分析指纹
 
-分析指纹是基于*科学性*配置 SHA-256 哈希生成的确定性标识符，采用不含日期的格式 `B2P-{hash12}-{version}`，例如 `B2P-76f6fe2f6850-0.2.2`。它**不含日期与时区**，因此同一配置在同一比对数据上每次重跑都逐字节复现。
+分析指纹是基于*科学性*配置 SHA-256 哈希生成的确定性标识符，采用不含日期的格式 `B2P-{hash12}-{version}`，例如 `B2P-447f05c2ce86-0.3.0`。它**不含日期与时区**，因此同一配置在同一比对数据上每次重跑都逐字节复现。
 
 以下变化会改变指纹（`models.py::to_dict` 把这些都纳入哈希）：序列内容、树设置（`Partition.tree`）、冠群/茎群（`use_originate`）或 `tipsonly` 标志、超先验、`parameter_priors` 条目、末端日期、算子权重。只改输出文件名**不会**改变指纹。
 
@@ -1946,13 +1964,13 @@ result = b2p.validate_xml("output.xml", beast2_validate=True, beast2_path="/path
 
 `validate --beast2` 对独立验证套用同一条规则：BEAST2 不可达时退出码为 2 并打印 `Level 2/2 not run (BEAST2 live validation): …`，而不是悄悄通过，也不是退出码 1——后者只留给 BEAST2 真正拒绝的模型。退出码约定，以及不带 `--beast2` 的 `validate` 为何可以合理地退出 0，见[第 5.4 节](#54-validate--验证-xml)。
 
-**配置检查不会校验附加包之间的依赖声明。** 用到附加包的 XML 只在 `spec=` 属性里写出类名，`XMLParser` 按名字加载它当下需要的类，从不查阅已安装附加包 `version.xml` 里的 `<depends>` 条目。因此引用 `nestedsampling.gss.NS` 的文件，即便装了 NS 却没装 NS 所声明的 MODEL_SELECTION 依赖，照样能解析并初始化——BEAST2 实机验证通过，`validate --beast2` 打印 `Level 2/2 passed (BEAST2 live validation)`。这是解析器本身的性质，而不是某个环境的性质：发布覆盖矩阵所用的项目本地附加包集合里确实装了 MODEL_SELECTION 1.6.2（见 [16.3](#163-验证状态)），而 CI 作业只是尽力抓取该包，因此有可能缺失。这句话只关于解析器，别读成别的保证：实机验证变绿并不说明附加包集合是完整的，未满足的依赖会在别处显形——包管理器或图形界面检查包元数据时，或是运行时真的需要缺失包里某个类时。运行嵌套抽样分析之前请先安装 MODEL_SELECTION；CI 的 integration 作业尽力取该包，只为让解析出的附加包集合与 NS 自己声明的一致。
+**配置检查不会校验附加包之间的依赖声明。** 用到附加包的 XML 只在 `spec=` 属性里写出类名，`XMLParser` 按名字加载它当下需要的类，从不查阅已安装附加包 `version.xml` 里的 `<depends>` 条目。因此引用 `nestedsampling.gss.NS` 的文件，即便装了 NS 却没装 NS 所声明的 MODEL_SELECTION 依赖，照样能解析并初始化——BEAST2 实机验证通过，`validate --beast2` 打印 `Level 2/2 passed (BEAST2 live validation)`。这是解析器本身的性质，而不是某个环境的性质：发布覆盖矩阵所用的项目本地附加包集合里确实装了 MODEL_SELECTION 1.6.2（见 [16.3](#163-验证状态)），CI 作业也会安装同样的固定版本附加包。这句话只关于解析器，别读成别的保证：实机验证变绿并不说明任意用户的附加包集合是完整的，未满足的依赖会在别处显形——包管理器或图形界面检查包元数据时，或是运行时真的需要缺失包里某个类时。运行嵌套抽样分析之前请先安装 MODEL_SELECTION；CI 的 integration 作业从固定版本归档安装该包，只为让解析出的附加包集合与 NS 自己声明的一致。
 
 ### 16.3 验证状态
 
 全部 **19** 个示例配置文件都通过了对其运行过的每一项检查：配置检查（解析期的溯源与字符校验）、结构检查、语义检查（校准冲突检测）与 BEAST2 实机验证（BEAST2 `parseFile` 与 `initAndValidate` 检查）。BEAST2 实机验证使用无头模式下的原生 BEAST2 **v2.7.7** 解析器，无需 JavaFX。其中两份依赖附加包的文件——`config_bd_skyline.yaml` 与 `config_nested_sampling.yaml`——已对照项目本地 BEAST home（`tools/beast_home/.beast/2.7/`）下安装的附加包核实，即 **BDSKY 1.5.1**、**NS 1.2.2** 与 **MODEL_SELECTION 1.6.2**。NS 自己的 `version.xml` 把 MODEL_SELECTION 声明为依赖，而它当时确实装着；至于它缺失时实机验证依然会过，那是 16.2 所述解析器行为的推论，而不是这个环境给出的证据。
 
-测试套件共收集 **734** 个测试：**713** 个单元/语义/发布完整性测试与 **21** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（包括它同样尽力抓取的 MODEL_SELECTION 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。全部通过。
+测试套件共收集 **740** 个测试：**718** 个单元/语义/发布完整性测试与 **22** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包；CI 会从固定版本归档安装 BDSKY 1.5.1、NS 1.2.2 及其 MODEL_SELECTION 1.6.2 依赖，缺少任何一个都会让作业失败，因此这两个用例在 CI 上会真正执行而不是跳过。本地缺少附加包 jar 时仍会跳过，所以请用 `pytest tests -rs` 查看究竟是哪些集成测试真正执行。全部通过。
 
 ---
 

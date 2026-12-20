@@ -1,6 +1,6 @@
 # Beast2Py User Manual
 
-- **Version:** 0.2.2
+- **Version:** 0.3.0
 - **Authors:** Zichao Zeng (曾子超) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **Date:** 2026
 
@@ -50,8 +50,9 @@ Beast2Py generates a complete BEAST2 XML from a YAML configuration. The supporte
 - 8 tree priors: Yule, CalibratedYule, Birth-Death, constant/exponential Coalescent, Bayesian Skyline, EBSP, BD Skyline Serial
 
 The tool supports multi-partition analyses (including codon partitioning) and can link or
-unlink models between partitions; all partitions are assembled on a single linked topology
-(see [Section 12](#12-multi-partition-analysis)).
+unlink models between partitions; all partitions are assembled on a single linked topology,
+which means every alignment and partition must name exactly the same taxa (see
+[Section 12](#12-multi-partition-analysis)).
 
 On the diagnostics side, Beast2Py provides automated structural calibration diagnostics (same-node contradictions, nested temporal order, intersecting non-nested monophyly, with explicit unchecked pairs) and prior sensitivity analysis
 (leave-one-out XML generation). It also supports calibration distribution visualization,
@@ -137,14 +138,14 @@ and the package does not use `lxml`.
 ```bash
 # Check the version
 beast2py --version
-# Output: Beast2Py v0.2.2
+# Output: Beast2Py v0.3.0
 
 # List supported models
 beast2py list-models
 
 # Verify the Python API
 python3 -c "import beast2py; print(beast2py.__version__)"
-# Output: 0.2.2
+# Output: 0.3.0
 ```
 
 Without installing the package, every command is reachable from a clone of the
@@ -751,7 +752,7 @@ beast2py fingerprint \
 | `--verbose` | `-v` | No | False | Show detailed fingerprint information |
 
 **Fingerprint format:** `B2P-{first 12 hex digits of the config digest}-{tool version}`,
-e.g. `B2P-76f6fe2f6850-0.2.2`. The identifier carries **no date and no time zone**, so
+e.g. `B2P-447f05c2ce86-0.3.0`. The identifier carries **no date and no time zone**, so
 rerunning the same configuration on the same data always reproduces it. Twelve hex
 digits are 48 bits of digest: by the birthday bound, a 50% chance of even one collision needs
 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ distinct analyses — about 2 × 10⁷, not the 2**24 = 1.7 × 10⁷ that a
@@ -762,15 +763,15 @@ square-root shortcut would suggest. It is a change-detection token, not a global
 
 ```json
 {
-  "fingerprint": "B2P-76f6fe2f6850-0.2.2",
-  "config_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
-  "full_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
+  "fingerprint": "B2P-447f05c2ce86-0.3.0",
+  "config_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
+  "full_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
   "data_hash": "72a8314e0bde0640",
   "hash_bits": 48,
   "collision_note": "The identifier truncates the configuration digest to 48 bits; a 50% chance of one collision needs sqrt(2 * 2**48 * ln 2), about 1.98e+07 distinct analyses, so it is a change-detection token rather than a globally unique key.",
-  "tool_version": "0.2.2",
+  "tool_version": "0.3.0",
   "beast2_version": "2.7.7",
-  "generation_time": "2026-12-15T20:10:57.026200",
+  "generation_time": "2026-12-20T16:40:06.340769",
   "analysis_name": "primates_basic_calibration"
 }
 ```
@@ -779,7 +780,7 @@ That file has **ten** keys. `generate --fingerprint` writes an eleventh, `xml_di
 value is the SHA-256 of the XML that was actually written; it exists only on that path because
 `fingerprint` never assembles an XML (so it stays a fast, read-only command).
 
-`generation_time` above is the moment this sample was captured; the identifier itself has no time component, so the same configuration on the same alignment always yields `B2P-76f6fe2f6850-0.2.2`.
+`generation_time` above is the moment this sample was captured; the identifier itself has no time component, so the same configuration on the same alignment always yields `B2P-447f05c2ce86-0.3.0`.
 
 `data_hash` condenses the digest of each alignment's content down to the first 16 hex
 characters, and travels in the XML as `| Data: {hash16}` inside the fingerprint comment.
@@ -1097,7 +1098,7 @@ metadata:
   author: "Your Name"                   # Author (optional)
   date: "2026-08-01"                    # Free-text date (optional)
   beast2_version: "2.7.8"              # BEAST2 version written into the methods text (default 2.7.8)
-  tool_version: "0.2.2"                # Beast2Py version (default: the running package version, 0.2.2)
+  tool_version: "0.3.0"                # Beast2Py version (default: the running package version, 0.3.0)
   embed_fingerprint: true              # Accepted here and in `output`; `output` wins
 
 # === Sequence data ===
@@ -1795,6 +1796,26 @@ partitions:
     tree: "shared"
 ```
 
+**All alignments must name the same taxa.** Beast2Py builds **one shared tree** for every
+alignment and partition, and that tree has a single `TaxonSet`. `gene1.fasta` and
+`gene2.fasta` above must therefore contain exactly the same taxon names. If they do not, the
+parser rejects the configuration and names the two sides of the difference: the taxa present
+in the first alignment but missing from the offending one, and the taxa it carries that the
+first does not:
+
+```text
+Configuration error: Alignments do not share a taxon set: alignment 'gene2' (partition
+'gene2') has missing gorilla; unexpected gibbon. The reference alignment 'gene1' has
+[gorilla, human, chimp, ...]. Beast2Py assembles every alignment and partition on one
+shared tree, so that tree's TaxonSet is this single common taxon set and cannot be chosen
+per alignment; BEAST2 would otherwise reject the analysis later with 'Could not find
+sequence ... in the alignment'. Give every alignment exactly the same taxon names, or run
+one analysis per taxon set.
+```
+
+Alignments that genuinely cover different taxon sets are separate analyses: split them into
+one configuration per taxon set rather than forcing them into one shared tree.
+
 ### 12.2 Codon partitioning
 
 Use FilteredAlignment to implement codon partitioning over different site subsets of the same sequence file:
@@ -1892,8 +1913,12 @@ analysis per independent partition.
 
 `tree: <some partition id>` is rejected the same way, with the same message. The consequence
 to keep in mind: a multi-locus analysis here assumes one shared species/gene tree, and each
-partition's relaxed clock indexes that same tree. Unlinked gene trees (the `*BEAST` and
-StarDivergence use case) are on the roadmap, not in this release.
+partition's relaxed clock indexes that same tree. Because that one tree owns a single
+`TaxonSet`, every alignment and partition must also name **exactly the same taxa**; a
+configuration that disagrees is rejected with the missing and unexpected taxa listed
+([Section 12.1](#121-multiple-sequence-files)), and alignments with different taxon sets
+belong in separate analyses. Unlinked gene trees (the `*BEAST` and StarDivergence use case)
+are on the roadmap, not in this release.
 
 ---
 
@@ -2128,7 +2153,7 @@ diagnostics:
 
 ### 15.1 Analysis fingerprint
 
-The analysis fingerprint is a deterministic identifier generated from the SHA-256 hash of the *scientific* configuration, in the date-free format `B2P-{hash12}-{version}`, e.g. `B2P-76f6fe2f6850-0.2.2`. It carries **no date and no time zone**, so the same configuration over the same alignment data reproduces byte-for-byte on every rerun.
+The analysis fingerprint is a deterministic identifier generated from the SHA-256 hash of the *scientific* configuration, in the date-free format `B2P-{hash12}-{version}`, e.g. `B2P-447f05c2ce86-0.3.0`. It carries **no date and no time zone**, so the same configuration over the same alignment data reproduces byte-for-byte on every rerun.
 
 These changes alter the fingerprint, because `models.py::to_dict` includes them in the hash: the sequence content, the tree setting (`Partition.tree`), a crown/stem (`use_originate`) or `tipsonly` flag, a hyperprior, a `parameter_priors` entry, a tip date, or an operator weight. Renaming the output file alone does not.
 
@@ -2285,13 +2310,14 @@ live validation passes, `validate --beast2` prints `Level 2/2 passed (BEAST2 liv
 — even on an installation that
 has NS but not the MODEL_SELECTION package NS declares as a dependency. That is a property of
 the parser rather than of any one environment: the project-local add-on set used for the release
-coverage runs does include MODEL_SELECTION 1.6.2 (see [16.3](#163-validation-status)), while the
-CI job fetches MODEL_SELECTION best-effort and may therefore lack it. Read this as a statement
-about the parser and nothing more: a green BEAST2 live validation does not show the add-on set is complete, and
+coverage runs does include MODEL_SELECTION 1.6.2 (see [16.3](#163-validation-status)), and the
+CI job installs the same pinned add-ons. Read this as a statement
+about the parser and nothing more: a green BEAST2 live validation does not show an arbitrary
+user's add-on set is complete, and
 an unmet dependency surfaces elsewhere — when the add-on manager or a GUI checks package
 metadata, or when a class from the missing package is actually asked for at run time. Install
-MODEL_SELECTION before running a nested-sampling analysis; the CI integration job fetches it
-best-effort so the resolved add-on set matches what NS advertises.
+MODEL_SELECTION before running a nested-sampling analysis; the CI integration job installs it
+from a pinned archive so the resolved add-on set matches what NS advertises.
 
 ### 16.3 Validation status
 
@@ -2306,16 +2332,15 @@ project-local BEAST home under `tools/beast_home/.beast/2.7/`, namely **BDSKY 1.
 dependency, and it was present; that live validation would still have passed without it follows from the
 parser behaviour described in 16.2, not from this environment.
 
-The test suite comprises **734** collected tests: **713** unit, semantic and release-integrity
-tests and **21** BEAST2 integration tests. The integration tests generate XML from all 19 example
+The test suite comprises **740** collected tests: **718** unit, semantic and release-integrity
+tests and **22** BEAST2 integration tests. The integration tests generate XML from all 19 example
 configurations plus the `quick` path and the committed `output_basic.xml`, and check each with the
 real BEAST 2.7.7 parser and model initialisation. When BEAST2 or JDK 17 is absent, those tests
 simply skip instead of failing. Two of those cases additionally require the BDSKY and
-nested-sampling add-ons, and the CI workflow treats a failed `beast -get` of either — or of the
-MODEL_SELECTION dependency it also fetches best-effort — as a warning rather than an error, so
-those two cases can skip on a green run. A passing CI badge therefore does not by itself show that
-`config_bd_skyline.yaml` and `config_nested_sampling.yaml` cleared BEAST2 live validation; run `pytest tests -rs`
-to see which integration cases actually executed and which skipped. All are passing.
+nested-sampling add-ons; CI installs BDSKY 1.5.1, NS 1.2.2 and the MODEL_SELECTION 1.6.2
+dependency from pinned archives and fails the job if one is missing, so those two cases run
+rather than skip there. A local run without the add-on jars still skips them, so
+`pytest tests -rs` is what shows which integration cases actually executed. All are passing.
 
 ---
 

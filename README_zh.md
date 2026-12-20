@@ -45,7 +45,7 @@ Beast2Py 是一个 Python 框架，用于**规范化指定、验证和诊断 BEA
 - **时钟模型：** 严格时钟、UC 松弛对数正态（UCLN）、UC 松弛指数（UCE）、随机局部时钟（RLC）
 - **树先验：** Yule、CalibratedYule、Birth-Death、溯祖（恒定种群大小/指数增长）、Bayesian Skyline、EBSP；BD Skyline Serial（需要 [bdsky](https://github.com/BEAST2-Dev/bdsky) 附加包）
 - **校准分布：** Normal、LogNormal、Uniform、Exponential、Gamma、Beta、Laplace、InverseGamma、OneOnX、Poisson、ChiSquare
-- **多分区：** 多条比对（或同一比对的 `FilteredAlignment` 密码子位点子集），位点模型与时钟可独立或共享（`linked_to`）。所有分区都装配在**同一棵链接拓扑**上：解析阶段会直接拒绝 `tree: separate` 与任何分区专属树 id，并给出解释，因为不链接的基因树（`*BEAST`、StarDivergence 一类的分析）尚未实现
+- **多分区：** 多条比对（或同一比对的 `FilteredAlignment` 密码子位点子集），位点模型与时钟可独立或共享（`linked_to`）。所有分区都装配在**同一棵链接拓扑**上：解析阶段会直接拒绝 `tree: separate` 与任何分区专属树 id，并给出解释，因为不链接的基因树（`*BEAST`、StarDivergence 一类的分析）尚未实现。这棵树只有一套分类单元，因此**每条比对、每个分区都必须包含完全相同的 taxa 名称集合**：若各比对不一致，配置会被拒绝，并列出缺失与多余的 taxa；taxa 集合不同的数据请拆成独立分析
 - **多 MRCA 先验：** 无限校准点
 - **末端日期：** 用 `TraitSet` 支持时序采样数据（只要启用 `tip_dates` 块且至少有一个分类单元带非零日期，就产出 `TipDatesRandomWalker`，无需 `tipsonly` 校准）
 - **MCMC：** 标准 MCMC + Nested Sampling MCMC（嵌套抽样需要 [NS](https://github.com/BEAST2-Dev/nested-sampling) 附加包）
@@ -170,7 +170,7 @@ models = b2p.list_models()
 print(models["substitution_models"])
 ```
 
-`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。结构检查或语义检查失败时抛出 `ValueError`，并保持输出文件原样。若显式要求了 BEAST2 实机验证而 BEAST2 无法触达，抛出 `Beast2UnavailableError`；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。`Beast2UnavailableError` 是 `Beast2ValidationError` 的子类，后者继承 `RuntimeError`，因此 `except Beast2ValidationError` 同时覆盖两种情况，而 `except ValueError` 仍然只表示“Beast2Py 自己的检查拒绝了该文件”。基类旧名 `Beast2GateError` 保留为弃用别名，取用时给出警告。
+`generate_xml()`、`quick_generate()` 与一体化 `generate()` 都接受 `force=False`。结构检查或语义检查失败时抛出 `ValueError`，并保持输出文件原样。若显式要求了 BEAST2 实机验证而 BEAST2 无法触达，抛出 `Beast2UnavailableError`；BEAST2 拒绝该模型时抛出 `Beast2ValidationError`。`Beast2UnavailableError` 是 `Beast2ValidationError` 的子类，后者继承 `RuntimeError`，因此 `except Beast2ValidationError` 同时覆盖两种情况，而 `except ValueError` 仍然只表示“Beast2Py 自己的检查拒绝了该文件”。
 
 ## 文档
 
@@ -258,17 +258,17 @@ print(models["substitution_models"])
 
 BEAST2 实机验证只在装有 BEAST2 与 JDK 17 的环境里才会运行。若你显式要求 `--beast2-validate`，而环境中找不到 BEAST2，生成会以退出码 2 停止且不写任何文件——只读退出码的 CI 因此不会把“BEAST2 缺失”当成通过。`--allow-unvalidated` 可以恢复“照样写出”的行为，此时不应把该 XML 称为“已通过 BEAST2 验证”。独立的 `validate --beast2` 按同一种方式拒绝：退出码 2 并打印 `Level 2/2 not run (BEAST2 live validation, …)`，同样接受同名的 `--allow-unvalidated` 豁免，因此同一个缺失的运行时不可能在一个命令里是绿的、在另一个命令里是红的。`validate` 保留自己的两级措辞并打印映射关系：Level 1/2 对应结构检查，Level 2/2 对应 BEAST2 实机验证。
 
-BEAST2 实机验证也不校验附加包之间的依赖。`XMLParser` 会解析并加载文件点名的类，从不查阅已安装附加包的 `version.xml`，所以引用 `nestedsampling.gss.NS` 的 XML，即便缺少 `NS` 声明的 `MODEL_SELECTION` 依赖照样能被解析、加载并初始化。这是解析器本身的性质，而不是某个环境的性质：上述结果核实所用的项目本地运行时——`tools/` 下的 BEAST 2.7.7 及其自带 OpenJDK 17.0.3、`BDSKY` 1.5.1、`NS` 1.2.2 与 `MODEL_SELECTION` 1.6.2——确实装着 `MODEL_SELECTION`，而 CI 只是尽力抓取该包，因此有可能缺失。因此实机验证变绿并不说明附加包集合是完整的；运行嵌套抽样分析前请先安装 `MODEL_SELECTION`。持续集成用 BEAST2 **2.7.7** 运行时执行实机验证，随后尽力把 `BEAST.base` 包升级到 **2.7.8**。
+BEAST2 实机验证也不校验附加包之间的依赖。`XMLParser` 会解析并加载文件点名的类，从不查阅已安装附加包的 `version.xml`，所以引用 `nestedsampling.gss.NS` 的 XML，即便缺少 `NS` 声明的 `MODEL_SELECTION` 依赖照样能被解析、加载并初始化。这是解析器本身的性质，而不是某个环境的性质：上述结果核实所用的项目本地运行时——`tools/` 下的 BEAST 2.7.7 及其自带 OpenJDK 17.0.3、`BDSKY` 1.5.1、`NS` 1.2.2 与 `MODEL_SELECTION` 1.6.2——确实装着 `MODEL_SELECTION`，CI 也会从固定版本归档安装同样的三个附加包。因此实机验证变绿仍不说明任意用户的附加包集合是完整的；运行嵌套抽样分析前请先安装 `MODEL_SELECTION`。持续集成用 BEAST2 **2.7.7** 运行时执行实机验证，随后尽力把 `BEAST.base` 包升级到 **2.7.8**。
 
 该升级是尽力而为的：若取包失败，工作流只记录一条警告并继续在 2.7.7 上运行，因此一次全绿并不能证明当时用的是哪个版本。真正核实过的范围是 BEAST 2.7.7 / 2.7.8 这一区间；其他 2.7.x 未实测。`integration` 作业会打印它实际解析到的版本，所以确切的版本组合在运行日志里可见，而不是靠假设。
 
-测试套件共收集 740 个测试（718 个单元/语义/发布完整性测试 + 22 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包，而 CI 工作流把 `beast -get` 取包失败（也包括它同样尽力抓取的 `MODEL_SELECTION` 依赖）仅记为警告而非错误，因此这两个用例在一条全绿的 CI 上可能是被跳过的。也就是说，CI 徽章变绿本身并不能证明 `config_bd_skyline.yaml` 与 `config_nested_sampling.yaml` 真的通过了 BEAST2 实机验证；请运行 `pytest tests -rs` 查看究竟是哪些集成测试真正执行、哪些被跳过。
+测试套件共收集 740 个测试（718 个单元/语义/发布完整性测试 + 22 个 BEAST2 集成测试）。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内的 `output_basic.xml` 生成 XML，并用真实的 BEAST2 解析器与模型初始化检查。当环境缺少 BEAST2 jar 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 `BDSKY` 与 `NS` 两个 BEAST2 附加包；CI 会从固定版本归档安装 `BDSKY` 1.5.1、`NS` 1.2.2 与 `MODEL_SELECTION` 1.6.2，缺少任何一个都会让作业失败，因此这两个用例在 CI 上会真正执行而不是跳过。本地缺少附加包 jar 时仍会跳过，所以请用 `pytest tests -rs` 查看究竟是哪些集成测试真正执行。
 
 ## 可重复性
 
 Beast2Py 生成以下可重复性制品：
 
-- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-76f6fe2f6850-0.2.2`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹。`beast2py fingerprint -o` 写出 10 个键；`generate --fingerprint` 多写第 11 个键 `xml_digest`，因为只有这条路径同时组装了 XML
+- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-447f05c2ce86-0.3.0`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹。`beast2py fingerprint -o` 写出 10 个键；`generate --fingerprint` 多写第 11 个键 `xml_digest`，因为只有这条路径同时组装了 XML
 - **数据摘要** — XML 注释里除标识符外还带一个独立的摘要：16 位十六进制，覆盖比对的**内容**。生成时刻的墙钟时间只出现在 `.fingerprint.json` 侧车文件里，绝不写进 XML
 - **报告与诊断产物** — `generate --diagnose` 在输出旁写出 `diagnostics/report.html`、N+1 份敏感性 XML、清单与校准密度图；`diagnose --report` 是同一份报告的独立入口
 - **LaTeX 方法学描述** — 可直接用于论文的方法学段落
@@ -313,7 +313,7 @@ Beast2Py 的差异点在于把以下能力整合为一条配置阶段流水线�
 
 如果你在研究中使用 Beast2Py，请引用本软件：
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.25437499
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.3.0. Zenodo. https://doi.org/10.5281/zenodo.23088756
 
 机器可读的引用元数据见 [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff)。
 

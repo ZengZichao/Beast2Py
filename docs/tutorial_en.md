@@ -205,6 +205,12 @@ as *BEAST-style would become a fully linked one. Until per-partition trees land,
 analysis per independent partition. `linked_to` must name another existing partition;
 self-links and unknown ids are errors.
 
+Because every partition shares that one tree, `gene1.fasta` and `gene2.fasta` must also
+contain **exactly the same taxon names**. Keep the two files in step before running: if one
+carries a taxon the other lacks, the parser refuses the configuration and lists both sides
+(`… has missing gorilla; unexpected gibbon …`). Alignments that genuinely have different
+taxon sets need one analysis each, not a shared tree.
+
 ## 5. Codon Partitioning
 
 ```yaml

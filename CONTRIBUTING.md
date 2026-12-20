@@ -221,10 +221,10 @@ request waiting on a context name that no longer exists.
 
 In the `integration` job, the two examples that need an add-on package —
 `config_bd_skyline.yaml` (BDSKY) and `config_nested_sampling.yaml` (nested sampling) —
-depend on a `beast -get` that the workflow deliberately treats as a warning rather than an
-error. If that download fails, the two cases **skip** and the job is still green. Check the
-integration log for the `-rs` skip reasons, or reproduce locally with
-`pytest tests/test_beast2_validation.py -v -rs`.
+are supported by pinned BDSKY 1.5.1, NS 1.2.2 and MODEL_SELECTION 1.6.2 installs. A missing
+package fails the job rather than downgrading the case to a skip, so a green run does execute
+both. Check the integration log for the package list `beast -version` prints, or reproduce
+locally with `pytest tests/test_beast2_validation.py -v -rs`.
 
 Note also that the `integration` job installs a BEAST2 **2.7.7** runtime and then upgrades
 only the `BEAST.base` package to 2.7.8. That upgrade is best-effort, so a green run does not
