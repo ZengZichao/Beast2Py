@@ -409,21 +409,20 @@ The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (
 
 If you use Beast2Py in your research, please cite the software:
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.24339566
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.25437499
 
 Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
 
 The repository is archived on Zenodo. The concept DOI
 [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) always resolves to
 the latest archived version. Version DOIs are
+[10.5281/zenodo.25437499](https://doi.org/10.5281/zenodo.25437499) for v0.2.2,
 [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566) for v0.2.1,
 [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583) for v0.2.0,
 [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749) for v0.1.2 and
 [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757) for v0.1.1. Every
 GitHub release is archived automatically and receives its own version DOI — cite the
-concept DOI by default, or the version DOI when you need to pin a version. The v0.2.2
-version DOI is minted when Zenodo archives this release, so the citation above still
-carries the v0.2.1 version DOI until that archive exists.
+concept DOI by default, or the version DOI when you need to pin a version.
 
 ## Development
 

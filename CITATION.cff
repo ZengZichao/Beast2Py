@@ -19,11 +19,10 @@ identifiers:
     description: Zenodo version-specific DOI for version 0.2.0
   - type: doi
     value: 10.5281/zenodo.24339566
-    # v0.2.2 is archived by Zenodo when its GitHub release is published, and the
-    # version DOI that archive mints is not known until then. Until it is, this
-    # entry keeps naming the newest version DOI that exists (v0.2.1) rather than
-    # inventing one; a 0.2.2 entry replaces the description below after release.
-    description: Zenodo version-specific DOI for version 0.2.1 (latest minted version DOI)
+    description: Zenodo version-specific DOI for version 0.2.1
+  - type: doi
+    value: 10.5281/zenodo.25437499
+    description: Zenodo version-specific DOI for version 0.2.2 (this release)
 authors:
   - family-names: Zeng
     given-names: Zichao
