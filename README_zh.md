@@ -313,11 +313,11 @@ Beast2Py 的差异点在于把以下能力整合为一条配置阶段流水线�
 
 如果你在研究中使用 Beast2Py，请引用本软件：
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.24339566
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.25437499
 
 机器可读的引用元数据见 [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff)。
 
-仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；各版本 DOI 为：v0.2.1 = [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566)、v0.2.0 = [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583)、v0.1.2 = [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)、v0.1.1 = [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757)。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。v0.2.2 的版本 DOI 要等 Zenodo 归档本次发布后才会生成，因此在上方引用中仍沿用 v0.2.1 的版本 DOI，直到该归档出现。
+仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；各版本 DOI 为：v0.2.2 = [10.5281/zenodo.25437499](https://doi.org/10.5281/zenodo.25437499)、v0.2.1 = [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566)、v0.2.0 = [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583)、v0.1.2 = [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)、v0.1.1 = [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757)。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。
 
 ## 开发
 

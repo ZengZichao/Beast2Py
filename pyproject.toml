@@ -44,16 +44,22 @@ dependencies = [
 # These tools decide whether the CI gate passes or fails, so a silent minor
 # bump must never be able to turn a green build red: an unpinned `flake8`
 # resolved to 7.3.0 locally and 7.4.1 on CI, and the newer pycodestyle started
-# flagging E501 inside f-strings that the older one accepted. The pins below
-# are the versions the current tree is verified against, and every one of them
-# declares `Requires-Python >= 3.10`, so the 3.10-3.12 CI matrix is unaffected.
+# flagging E501 inside f-strings that the older one accepted.
+#
+# The rule for choosing a pin is "newest release that still declares
+# `Requires-Python >= 3.10`", because the matrix in `ci.yml` runs 3.10 through
+# 3.13: `flake8` 7.5.0 and `black` 26.12.0 both moved to `>= 3.11` and are
+# therefore deliberately held one minor behind. The versions below are the ones
+# the current tree is verified against; the whole set is resolved for each
+# interpreter in the matrix, so a pin that cannot install on 3.10 fails here
+# rather than in a user's first `pip install -e ".[dev]"`.
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "flake8==7.4.1",
     "black==26.10.1",
-    "mypy==2.4.1",
-    "types-PyYAML==6.0.12.20261030",
+    "mypy==2.5.0",
+    "types-PyYAML==6.0.12.20261217",
 ]
 # The `xml = ["lxml>=4.9"]` extra was removed: the package never imported lxml,
 # so installing the extra changed nothing but the wheel's METADATA (and left the
