@@ -144,6 +144,13 @@ partitions are assembled on **one** `tree="@tree"`: per-partition topologies are
 implemented, so the parser refuses `tree: separate` outright instead of silently linking
 the trees. An XML file with several `<tree>` state nodes is therefore never produced.
 
+That single tree carries one `<taxonset>` for the whole analysis, so **every `<data>`
+element must contain exactly the same taxon names**. The parser checks this before any XML
+exists: alignments that disagree are refused with `Alignments do not share a taxon set: …`
+followed by the missing and unexpected taxa, because the alternative would be a tree whose
+taxon set silently omits taxa that some alignment carries. Alignments with different taxon
+sets are separate analyses, one configuration each.
+
 ## Calibration Distributions
 
 All distributions support the `offset` attribute (default 0.0). The `spec` column below
@@ -207,7 +214,7 @@ adds two state nodes of its own, `rates` and `indicators`.
 The tool embeds an analysis fingerprint as an XML comment:
 
 ```xml
-<!-- Analysis Fingerprint: B2P-76f6fe2f6850-0.2.2 | Data: 72a8314e0bde0640 -->
+<!-- Analysis Fingerprint: B2P-447f05c2ce86-0.3.0 | Data: 72a8314e0bde0640 -->
 ```
 
 Format: `B2P-{config_hash_12chars}-{tool_version} | Data: {data_hash_16chars}`

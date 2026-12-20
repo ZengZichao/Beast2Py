@@ -1,13 +1,13 @@
 {
-  "fingerprint": "B2P-76f6fe2f6850-0.2.2",
-  "config_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
-  "full_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
+  "fingerprint": "B2P-447f05c2ce86-0.3.0",
+  "config_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
+  "full_hash": "447f05c2ce86cd27d56a3763c4cdfd17fc94a21da52295ef51b22a8707af63b3",
   "data_hash": "72a8314e0bde0640",
   "hash_bits": 48,
   "collision_note": "The identifier truncates the configuration digest to 48 bits; a 50% chance of one collision needs sqrt(2 * 2**48 * ln 2), about 1.98e+07 distinct analyses, so it is a change-detection token rather than a globally unique key.",
-  "tool_version": "0.2.2",
+  "tool_version": "0.3.0",
   "beast2_version": "2.7.7",
-  "generation_time": "2026-12-20T14:57:03.884805",
+  "generation_time": "2026-12-20T16:40:06.340769",
   "analysis_name": "primates_basic_calibration",
-  "xml_digest": "ee593e667d6dbd2c678a8f58049348526d1a2d2a0410ba00a61a242391f96ee4"
+  "xml_digest": "281114172e8eadc70218a725a8dafa57187ef3d7b3f6fd60937a457061a111bf"
 }

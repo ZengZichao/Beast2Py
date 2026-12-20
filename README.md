@@ -45,7 +45,7 @@ The feature set is easiest to read in three groups:
 - **Clock models:** Strict clock, UC Relaxed LogNormal (UCLN), UC Relaxed Exponential (UCE), Random Local Clock (RLC)
 - **Tree priors:** Yule, CalibratedYule, Birth-Death, Coalescent (Constant/Exponential), Bayesian Skyline, EBSP; BD Skyline Serial (requires the [bdsky](https://github.com/BEAST2-Dev/bdsky) add-on package)
 - **Calibration distributions:** Normal, LogNormal, Uniform, Exponential, Gamma, Beta, Laplace, InverseGamma, OneOnX, Poisson, ChiSquare
-- **Multi-partition:** Several alignments (or codon-position `FilteredAlignment` subsets of one alignment) with independent or shared site and clock models (`linked_to`). All partitions are assembled on **one linked topology**: the parser refuses `tree: separate` and any per-partition tree id outright, and says why, because unlinked gene trees (`*BEAST` / StarDivergence-style analyses) are not implemented
+- **Multi-partition:** Several alignments (or codon-position `FilteredAlignment` subsets of one alignment) with independent or shared site and clock models (`linked_to`). All partitions are assembled on **one linked topology**: the parser refuses `tree: separate` and any per-partition tree id outright, and says why, because unlinked gene trees (`*BEAST` / StarDivergence-style analyses) are not implemented. That single tree has one taxon set, so **every alignment and partition must contain exactly the same taxon names**: a configuration whose alignments disagree is rejected with the missing and unexpected taxa listed, and alignments with different taxon sets belong in separate analyses
 - **Multi MRCA priors:** Unlimited calibration points
 - **Tip dates:** A `TraitSet` supports serially sampled data (`TipDatesRandomWalker` is emitted whenever the `tip_dates` block is enabled and at least one taxon carries a non-zero date, without needing a `tipsonly` calibration)
 - **MCMC:** Standard MCMC + Nested Sampling MCMC (nested sampling requires the [NS](https://github.com/BEAST2-Dev/nested-sampling) add-on package)
@@ -187,8 +187,7 @@ BEAST2 cannot be reached, the call raises `Beast2UnavailableError`; when BEAST2
 rejects the model it raises `Beast2ValidationError`. `Beast2UnavailableError`
 is a subclass of `Beast2ValidationError`, which derives from `RuntimeError`, so
 `except Beast2ValidationError` covers both and `except ValueError` keeps meaning
-"a Beast2Py check refused this file". The former base-class name
-`Beast2GateError` remains as a deprecated alias that warns when it is used.
+"a Beast2Py check refused this file".
 
 ## Documentation
 
@@ -339,9 +338,9 @@ file names and never consults an installed add-on's `version.xml`, so an XML tha
 declares as a dependency is absent. That is a property of the parser rather than of any one
 environment: the project-local runtime these results were verified on — BEAST 2.7.7 with its
 bundled OpenJDK 17.0.3, `BDSKY` 1.5.1, `NS` 1.2.2 and `MODEL_SELECTION` 1.6.2, all under `tools/` —
-does have `MODEL_SELECTION` installed, while CI fetches it best-effort and may therefore lack it.
-A green BEAST2 live validation therefore does not show the add-on set is complete; install
-`MODEL_SELECTION` before running a nested-sampling analysis.
+does have `MODEL_SELECTION` installed, and CI installs the same three add-ons from pinned
+archives. A green BEAST2 live validation still does not show that an arbitrary user's add-on
+set is complete, so install `MODEL_SELECTION` before running a nested-sampling analysis.
 
 Continuous integration runs BEAST2 live validation against a BEAST2 **2.7.7** runtime on which a best-effort step
 upgrades the `BEAST.base` package to **2.7.8**. If the package download fails, the job logs a warning and
@@ -353,13 +352,13 @@ The test suite comprises 740 collected tests (718 unit/semantic/release-integrit
 integration). The integration tests generate XML from all 19 example
 configurations plus the `quick` path and the committed `output_basic.xml`, and
 check each with the real BEAST2 parser and model initialisation. When the
-BEAST2 jars or JDK 17 are missing, those tests simply skip instead of failing. Two of those cases additionally require the `BDSKY` and `NS` add-ons, and the CI workflow treats a failed `beast -get` of either — or of the `MODEL_SELECTION` dependency it also fetches best-effort — as a warning rather than an error, so those two cases can skip on a green run. A passing CI badge therefore does not by itself show that `config_bd_skyline.yaml` and `config_nested_sampling.yaml` cleared BEAST2 live validation; run `pytest tests -rs` to see which integration cases actually executed and which skipped.
+BEAST2 jars or JDK 17 are missing, those tests simply skip instead of failing. Two of those cases additionally require the `BDSKY` and `NS` add-ons; CI installs `BDSKY` 1.5.1, `NS` 1.2.2 and `MODEL_SELECTION` 1.6.2 from pinned archives and fails the job if one is missing, so those two cases run rather than skip there. A local run without the add-on jars still skips them, so `pytest tests -rs` is what shows which integration cases actually executed.
 
 ## Reproducibility
 
 Beast2Py generates the following reproducibility artifacts:
 
-- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-76f6fe2f6850-0.2.2`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does. `beast2py fingerprint -o` writes ten keys; `generate --fingerprint` adds an eleventh, `xml_digest`, because only that path also assembles the XML
+- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-447f05c2ce86-0.3.0`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does. `beast2py fingerprint -o` writes ten keys; `generate --fingerprint` adds an eleventh, `xml_digest`, because only that path also assembles the XML
 - **Data digest** — besides the identifier, the XML comment carries a separate digest: 16 hex characters over the alignment *content*. The wall-clock generation time appears only in the `.fingerprint.json` sidecar file, never in the XML
 - **Report and diagnostic artifacts** — `generate --diagnose` writes `diagnostics/report.html`, the N+1 sensitivity XMLs, their manifest and the calibration density plots next to the output; `diagnose --report` is the standalone entry point for the same report
 - **LaTeX methods description** — Publication-ready methods paragraph
@@ -409,7 +408,7 @@ The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (
 
 If you use Beast2Py in your research, please cite the software:
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.25437499
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.3.0. Zenodo. https://doi.org/10.5281/zenodo.23088756
 
 Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
 

@@ -19,6 +19,11 @@
 #   拓扑**上，`tree: separate` 或任何非 "shared" 的取值都会在解析期被拒绝。
 #   真正的不连锁拓扑（基因树-物种树冲突、*\BEAST / StarDivergence* 型分析）
 #   尚未实现；要各基因独立拓扑，请分别跑分析。
+# * 这棵共享树只有一套分类单元，所以每条 alignment / 每个 partition 必须包含
+#   **完全相同**的 taxa 名称。多个独立基因文件时这一点最容易出错：若某份文件
+#   多出或缺少 taxa，解析器会拒绝配置并列出缺失/多余的 taxa；taxa 集合不同的
+#   数据请拆成独立分析。本示例的三个 alignment 都来自同一个 primates.fasta，
+#   因此天然满足该约束。
 # * clock_model.linked_to 让两个 partition 共用一套速率——这是"链接时钟、
 #   不链接取代模型"的标准配置。
 # ============================================================
@@ -29,7 +34,7 @@ metadata:
   author: "Beast2Py"
   date: "2026-08-01"
   beast2_version: "2.7.7"
-  tool_version: "0.2.2"
+  tool_version: "0.3.0"
 
 # --- 序列数据：母本比对 + 两个互不相交的密码子分区 ---
 alignments:

@@ -17,6 +17,44 @@ change to observed behaviour even if no API changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- **Strict shared taxon space.** Beast2Py assembles every alignment and partition
+  on one shared tree, so the parser now requires all of them to name exactly the
+  same taxa. A configuration whose alignments disagree is rejected before any
+  XML is written, with the offending alignment and partition named together with
+  the taxa it is missing and the taxa it carries unexpectedly. The error also
+  says that the shared tree's `TaxonSet` is the single common set and that
+  alignments with different taxon sets belong in separate analyses. The same
+  check runs in the writer for configurations built through the Python API,
+  which bypasses the parser.
+
+### Changed
+
+- **Deprecated class and function aliases removed.** The old validation-error
+  class name and the `gate2`-prefixed semantic-scope helpers are gone; use
+  `Beast2ValidationError` and `semantic_check_scope_*`. Importing the old names
+  now fails instead of warning.
+- **CI checks the release-tag audit instead of skipping it.** The checkout used to
+  be shallow, so the disclosed-defect registry skipped on every pull request; CI
+  now fetches enough history for that audit to run.
+- **The add-on examples are proven to run in CI.** The integration job installs
+  pinned versions of the `BDSKY`, `NS` and `MODEL_SELECTION` packages, so the two
+  add-on configurations are exercised rather than skipped.
+- **Documentation states the taxon rule in the reader's words.** Both READMEs,
+  both user manuals, both XML-format guides, both tutorials and the multi-partition
+  examples say that all alignments and partitions must share one taxon set, show
+  the error that reports missing and unexpected taxa, and recommend one analysis
+  per taxon set.
+
+### Fixed
+
+- Version strings, example `tool_version` values and the regenerated
+  `output_basic.xml`, fingerprint sidecar and methods paragraph now agree at
+  0.3.0.
+
 ## [0.2.2] - 2026-12-19
 
 ### Added
@@ -212,16 +250,16 @@ change to observed behaviour even if no API changes.
 
 ### Fixed — interfaces, gates and security (I01–I08, R06–R08)
 
-- `Beast2Py.generate()` runs Gate 1 and the external BEAST2 check on an
+- `Beast2Py.generate()` runs the structural check and the external BEAST2 check on an
   in-memory/temporary copy and writes the XML and companion artifacts only
-  after every requested gate passed; a failed external validation raises and
+  after every requested check passed; a failed external validation raises and
   leaves no files.
 - `quick` (CLI and API) runs the same configuration-level calibration
   validation as the full parser, rejects non-positive chain lengths, and the
   quick calibration YAML parser keeps hyperpriors.
 - Explicit `INVALID:` verdicts are never reclassified as "unavailable", so
   `--allow-unvalidated` cannot write a model BEAST2 already rejected.
-- Gate 1 checks prior coverage only within the posterior, rejects non-finite
+- The structural check verifies prior coverage only within the posterior, rejects non-finite
   initial values, reports non-numeric bounds without crashing, and
   length-checks `value=`-spelled sequences.
 - XML carrying DTD/entity constructs is refused before any Java validation
@@ -258,7 +296,7 @@ change to observed behaviour even if no API changes.
 - Distribution similarity between independent clades is no longer a conflict.
   It is an opt-in descriptive report (`diagnostics.prior_similarity`) with an
   explicit, uncalibrated threshold; it carries no merge recommendation and
-  never blocks Gate 2. Undecidable pairs are reported as `unchecked`.
+  never blocks the semantic check. Undecidable pairs are reported as `unchecked`.
 - Beta (without offset), Poisson and OneOnX now raise distribution-usage
   warnings; `diagnostics.strict_distributions: true` turns them into errors.
   Beta + offset remains legal.
@@ -267,7 +305,7 @@ change to observed behaviour even if no API changes.
   ages, or third-party sequence data are redistributed with the repository.
 - Sensitivity XMLs use the configured chain length and distinct seeds instead
   of a 1M-generation cap.
-- Coverage: 36/36 declared capabilities have an external Gate 3 record; fixtures cover
+- Coverage: 36/36 declared capabilities have an external BEAST2 live-validation record; fixtures cover
   the 8 calibration distributions, 4 amino-acid matrices and
   coalescent_constant; a synthetic non-zero tip-date fixture covers the dated
   tip operator.
@@ -296,25 +334,27 @@ published 2026-10-18. Tag and release
 
 ### Changed
 
-- Gate numbering (2026-10-08, audit comment LANG-012): the CLI now prints the four
-  numbered checks the documentation describes. The parse-time validation of the
+- Check numbering (2026-10-08, audit comment LANG-012): the CLI now prints the four
+  named checks the documentation describes. The parse-time validation of the
   input -- the calibration provenance rules and the alignment character
   validation raised by `ConfigParser.parse` -- is labelled
-  `Gate 0 (parse-time, before the 3 generation gates)`, on both the passing and
-  the failing path of `generate` and `quick`, while the three generation gates
-  keep their existing `Gate 1/3`, `Gate 2/3` and `Gate 3/3` lines: the `/3`
-  denominator counts the generation gates, and the Gate 0 label says so.
+  `Config check (parse-time, before the 3 generation checks)`, on both the passing and
+  the failing path of `generate` and `quick`, while the three generation checks
+  keep their existing `Structural check`, `Semantic check` and
+  `BEAST2 live validation` lines: the denominator of the generation checks
+  is three, and the config-check label says it runs first.
   `validate` keeps its two-level vocabulary and now names the mapping on every
-  line (`Level 1/2 passed (Gate 1, structural checks): …`,
-  `Level 2/2 passed (Gate 3): …`, `Level 2/2 not run (Gate 3, …)`), so a
-  `validate` log and a `generate` log can be read against the same numbering.
-  Labels and wording only: no exit code, no flag name and no gate decision
-  changed, and a Gate 0 failure is still a `Configuration error` that exits 1
+  line (`Level 1/2 passed (structural check): …`,
+  `Level 2/2 passed (BEAST2 live validation): …`,
+  `Level 2/2 not run (BEAST2 live validation, …)`), so a
+  `validate` log and a `generate` log can be read against the same naming.
+  Labels and wording only: no exit code, no flag name and no check decision
+  changed, and a config-check failure is still a `Configuration error` that exits 1
   and writes nothing.
 - Documentation: the manuals, READMEs and architecture guides state the
   four-check scheme, and the release-environment note now records that
   MODEL_SELECTION -- which NS 1.2.0's `version.xml` declares as a dependency --
-  was **not** installed there while Gate 3 still passed, because BEAST2's
+  was **not** installed there while BEAST2 live validation still passed, because BEAST2's
   `XMLParser` resolves the classes a file names and does not enforce add-on
   package dependencies at parse time. That is a statement about the parser, not
   a guarantee about a run.
@@ -338,8 +378,8 @@ published 2026-10-18. Tag and release
   an empty `HOME`, a missing `JAVA_HOME` and an unusable `BEAST2_JAR`.
 - CI: the BEAST2 `integration` job now also fetches the MODEL_SELECTION add-on
   that NS 1.2.0 declares as a dependency, best-effort like the BDSKY and NS
-  fetches, with a comment explaining that the parse gate does not enforce it.
-  The matrix (two OSes x Python 3.10/3.11/3.12) and the black/flake8 gate are
+  fetches, with a comment explaining that the parse-time check does not enforce it.
+  The matrix (two OSes x Python 3.10/3.11/3.12) and the black/flake8 check are
   unchanged.
 
 ### Added
@@ -352,11 +392,11 @@ published 2026-10-18. Tag and release
   PyPI" are gone, CONTRIBUTING.md documents the now-enabled pipeline, and
   SECURITY.md notes that the published 0.1.x versions pin users, so an
   advisory must name the earliest affected version.
-- Tests for the printed gate numbering: Gate 0 is asserted to precede the three
-  generation gates in order, and both parse-time failure modes -- a provenance
+- Tests for the printed check names: the config check is asserted to precede the three
+  generation checks in order, and both parse-time failure modes -- a provenance
   refusal and an illegal-character refusal -- are asserted to be reported as a
-  Gate 0 condition that exits 1 without writing and without running a generation
-  gate (`tests/test_cli.py`).
+  config-check condition that exits 1 without writing and without running a generation
+  check (`tests/test_cli.py`).
 - Zenodo archiving is live: the concept DOI is
   [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) and v0.1.1 is
   archived as [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757).
@@ -382,7 +422,7 @@ rules, or the Python API. Tag and release
 
 ### Changed
 
-- CI gate configuration: the lint gate, the test matrix, the BEAST2 integration
+- CI checks: the lint check, the test matrix, the BEAST2 integration
   job that installs a real BEAST2 runtime, and the packaging job that builds a
   wheel and checks the bundled validator and console entry point.
 - Repository security settings for dependency updates and secret scanning.
@@ -395,7 +435,7 @@ rules, or the Python API. Tag and release
   `actions/setup-python`, `actions/setup-java` and `codecov/codecov-action`
   are bumped to their current major versions across all three workflows.
   Major bumps stay excluded from Dependabot, so this was done deliberately
-  and verified by the CI gate.
+  and verified by the CI run.
 - The opt-in PyPI publish job authenticates via Trusted Publishing (OIDC)
   instead of a stored `PYPI_API_TOKEN`: enabling publication now means
   registering the repository as a trusted publisher on pypi.org and setting
@@ -423,9 +463,9 @@ First public release. Tag and release
 - **YAML-driven BEAST2 XML generation.** Declarative YAML configurations produce
   BEAST2 XML through the `generate` and `quick` commands, the `beast2py`
   console entry point, and the `Beast2Py` Python API. Nothing is written to disk
-  unless every validation gate that ran has passed, and an existing output file
+  unless every validation check that ran has passed, and an existing output file
   is refused without `--force`.
-- **Three-gate validation.** Structural XML checks (well-formedness, id/idref
+- **Three-stage validation.** Structural XML checks (well-formedness, id/idref
   consistency, duplicate ids, initial values inside their bounds, sequence
   sanity, a `Prior` on every estimated parameter, an operator on every estimated
   state node, and no operator on a fixed parameter); calibration-prior conflict
@@ -471,12 +511,17 @@ First public release. Tag and release
   to work but are untested; BEAST 2.6.x is not supported.
 - `config_bd_skyline.yaml` and `config_nested_sampling.yaml` need the BDSKY and
   nested-sampling add-on packages. A green CI run does not by itself show that
-  these two configurations cleared the BEAST2 gate, because a failed add-on
+  these two configurations cleared BEAST2 live validation, because a failed add-on
   download downgrades to a skip. Run `pytest tests -rs` to see which integration
   cases executed.
-- No validation gate can tell you whether a model answers your biological
+- No validation check can tell you whether a model answers your biological
   question. A model that initialises cleanly may still be the wrong model.
 
-[Unreleased]: https://github.com/ZengZichao/Beast2Py/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ZengZichao/Beast2Py/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.3.0
+[0.2.2]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.2.2
+[0.2.1]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.2.1
+[0.2.0]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.2.0
+[0.1.2]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.1.2
 [0.1.1]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ZengZichao/Beast2Py/releases/tag/v0.1.0
