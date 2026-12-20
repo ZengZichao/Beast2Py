@@ -268,7 +268,7 @@ BEAST2 实机验证也不校验附加包之间的依赖。`XMLParser` 会解析�
 
 Beast2Py 生成以下可重复性制品：
 
-- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-683694fabe0b-0.2.1`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹。`beast2py fingerprint -o` 写出 10 个键；`generate --fingerprint` 多写第 11 个键 `xml_digest`，因为只有这条路径同时组装了 XML
+- **分析指纹** — 确定性标识符 `B2P-{sha256(config)[:12]}-{version}`（例如 `B2P-76f6fe2f6850-0.2.2`）。其中**不含日期分量**，因此同一配置加同一比对数据，在任何时区、任何时刻重跑都得到相同的字节与相同的标识符。只改输出文件名不会改变指纹；序列内容、树设置、冠群/茎群标志、超先验、参数先验、末端日期、算子权重，任何一项变化都会改变指纹。`beast2py fingerprint -o` 写出 10 个键；`generate --fingerprint` 多写第 11 个键 `xml_digest`，因为只有这条路径同时组装了 XML
 - **数据摘要** — XML 注释里除标识符外还带一个独立的摘要：16 位十六进制，覆盖比对的**内容**。生成时刻的墙钟时间只出现在 `.fingerprint.json` 侧车文件里，绝不写进 XML
 - **报告与诊断产物** — `generate --diagnose` 在输出旁写出 `diagnostics/report.html`、N+1 份敏感性 XML、清单与校准密度图；`diagnose --report` 是同一份报告的独立入口
 - **LaTeX 方法学描述** — 可直接用于论文的方法学段落
@@ -313,11 +313,11 @@ Beast2Py 的差异点在于把以下能力整合为一条配置阶段流水线�
 
 如果你在研究中使用 Beast2Py，请引用本软件：
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.1. Zenodo. https://doi.org/10.5281/zenodo.24339566
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.24339566
 
 机器可读的引用元数据见 [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff)。
 
-仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；各版本 DOI 为：v0.2.1 = [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566)、v0.2.0 = [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583)、v0.1.2 = [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)、v0.1.1 = [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757)。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。
+仓库已在 Zenodo 归档。概念 DOI [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) 始终指向最新归档版本；各版本 DOI 为：v0.2.1 = [10.5281/zenodo.24339566](https://doi.org/10.5281/zenodo.24339566)、v0.2.0 = [10.5281/zenodo.23882583](https://doi.org/10.5281/zenodo.23882583)、v0.1.2 = [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749)、v0.1.1 = [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757)。每个 GitHub release 都会自动归档并获得各自的版本 DOI——默认引用概念 DOI，需要锁定版本时引用对应版本 DOI。v0.2.2 的版本 DOI 要等 Zenodo 归档本次发布后才会生成，因此在上方引用中仍沿用 v0.2.1 的版本 DOI，直到该归档出现。
 
 ## 开发
 

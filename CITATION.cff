@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use Beast2Py in your research, please cite it using the metadata below."
 title: Beast2Py
-version: 0.2.1
-date-released: "2026-11-18"
+version: 0.2.2
+date-released: "2026-12-19"
 license: MIT AND LGPL-2.1-only
 identifiers:
   - type: doi
@@ -19,7 +19,11 @@ identifiers:
     description: Zenodo version-specific DOI for version 0.2.0
   - type: doi
     value: 10.5281/zenodo.24339566
-    description: Zenodo version-specific DOI for version 0.2.1 (this release)
+    # v0.2.2 is archived by Zenodo when its GitHub release is published, and the
+    # version DOI that archive mints is not known until then. Until it is, this
+    # entry keeps naming the newest version DOI that exists (v0.2.1) rather than
+    # inventing one; a 0.2.2 entry replaces the description below after release.
+    description: Zenodo version-specific DOI for version 0.2.1 (latest minted version DOI)
 authors:
   - family-names: Zeng
     given-names: Zichao
