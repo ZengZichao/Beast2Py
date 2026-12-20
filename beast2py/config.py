@@ -712,7 +712,7 @@ class ConfigParser:
             )
 
         self._validate_partition_site_coverage(partitions, alignments)
-        self._validate_shared_taxon_space(partitions)
+        self._validate_shared_taxon_space(alignments, partitions)
 
         # Validate linked_to references
         for p in partitions:
@@ -1651,29 +1651,43 @@ class ConfigParser:
                 f"mrca_prior for tip-dated analyses."
             )
 
-    def _validate_shared_taxon_space(self, partitions: List[Partition]) -> None:
-        """Require every partition to share one taxon set.
+    def _validate_shared_taxon_space(
+        self, alignments: Dict[str, Any], partitions: List[Partition]
+    ) -> None:
+        """Require every alignment and partition to share one taxon set.
 
-        Beast2Py emits a single linked tree whose TaxonSet is taken from the
-        first partition (``PartitionManager.get_first_alignment_id``).
-        Alignments with different taxon sets therefore used to be accepted at
-        parse time and only fail inside BEAST2 ("Could not find sequence ... in
-        the alignment"), long after the configuration was called valid.  The
-        check is a set comparison on the taxon *names*, because that is exactly
-        what BEAST2 resolves.
+        Beast2Py emits a single linked tree for the whole analysis, so the tree's
+        TaxonSet is one set of taxon names, not one per alignment. Alignments
+        with different taxon sets therefore used to be accepted at parse time
+        and only fail inside BEAST2 ("Could not find sequence ... in the
+        alignment"), long after the configuration was called valid.  The check
+        compares the taxon *names* as sets, because that is exactly what BEAST2
+        resolves; order and count alone are not enough.
+
+        Every declared alignment is checked, including one that no partition
+        uses: it still contributes a ``<data>`` element and its sequences must
+        belong to the shared tree.
 
         Args:
+            alignments: Parsed alignments keyed by id, in declaration order.
             partitions: The parsed partitions, in declaration order.
 
         Raises:
-            ConfigError: When two partitions disagree on the taxon set.
+            ConfigError: When any alignment disagrees with the reference set.
         """
-        if len(partitions) < 2:
+        if not alignments:
             return
-        reference = partitions[0]
-        reference_taxa = set(reference.alignment.taxa_names)
-        for part in partitions[1:]:
-            taxa = set(part.alignment.taxa_names)
+        reference_id = next(iter(alignments))
+        reference_taxa = set(alignments[reference_id].taxa_names)
+        partitions_by_alignment: Dict[str, List[str]] = {}
+        for part in partitions:
+            partitions_by_alignment.setdefault(part.alignment.id, []).append(part.id)
+
+        problems: List[str] = []
+        for aln_id, alignment in alignments.items():
+            if aln_id == reference_id:
+                continue
+            taxa = set(alignment.taxa_names)
             if taxa == reference_taxa:
                 continue
             missing = sorted(reference_taxa - taxa)
@@ -1683,16 +1697,23 @@ class ConfigParser:
                 detail.append(f"missing {', '.join(missing)}")
             if extra:
                 detail.append(f"unexpected {', '.join(extra)}")
-            raise ConfigError(
-                f"Partition '{part.id}' (alignment '{part.alignment.id}') and "
-                f"partition '{reference.id}' (alignment '{reference.alignment.id}') "
-                f"do not share a taxon set: the second has "
-                f"{'; '.join(detail) or 'different taxa'}. Beast2Py assembles every "
-                f"partition on one shared tree, whose TaxonSet comes from the first "
-                f"partition, so BEAST2 would reject this analysis later with 'Could "
-                f"not find sequence ... in the alignment'. Give every alignment the "
-                f"same taxon names, or run one analysis per taxon set."
-            )
+            used = partitions_by_alignment.get(aln_id, [])
+            suffix = f" (partition {', '.join(repr(p) for p in used)})" if used else ""
+            problems.append(f"alignment '{aln_id}'{suffix} has {'; '.join(detail)}")
+        if not problems:
+            return
+
+        raise ConfigError(
+            "Alignments do not share a taxon set: "
+            + "; ".join(problems)
+            + f". The reference alignment '{reference_id}' has "
+            + f"[{', '.join(sorted(reference_taxa))}]. Beast2Py assembles every "
+            "alignment and partition on one shared tree, so that tree's TaxonSet "
+            "is this single common taxon set and cannot be chosen per alignment; "
+            "BEAST2 would otherwise reject the analysis later with 'Could not "
+            "find sequence ... in the alignment'. Give every alignment exactly "
+            "the same taxon names, or run one analysis per taxon set."
+        )
 
     def _validate_calibration_distribution_usage(self, config: BEASTConfig) -> None:
         """Check whether a distribution is appropriate for a node age.

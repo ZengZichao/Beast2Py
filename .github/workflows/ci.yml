@@ -87,7 +87,13 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
+      # Full history: the disclosed-defect registry asserts that every
+      # `fixed_in` version is a real tag, and this is the job that runs the
+      # suite. With the default shallow checkout (AUD-031) the test skipped on
+      # every leg, so the invariant was enforced nowhere.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
@@ -131,8 +137,11 @@ jobs:
             printf '%s\n' "$unexpected"
             exit 1
           fi
-          expected="$(pytest tests/test_beast2_validation.py --collect-only -q \
-            -p no:cacheprovider | grep -c '::' || true)"
+          # Only the tests behind `skip_if_no_beast2` are expected to skip for
+          # the runtime reason: the module-level add-on contract test always
+          # runs. Counting the whole module would expect one extra skip.
+          expected="$(pytest tests/test_beast2_validation.py::TestBEAST2Validation \
+            --collect-only -q -p no:cacheprovider | grep -c '::' || true)"
           # pytest aggregates identical skip reasons into a single summary line
           # ("SKIPPED [19] ..."), so counting matching LINES reports 3 for the
           # 21 integration tests. Sum the bracketed counts instead.
@@ -195,12 +204,54 @@ jobs:
         # nothing. See .github/actions/setup-beast2/action.yml.
         uses: ./.github/actions/setup-beast2
 
+      - name: Assert the add-on packages the examples need are installed
+        # The two add-on examples are skipped when the jar is absent, and a skip
+        # exits 0. `setup-beast2` installs BDSKY/NS (and NS's declared
+        # MODEL_SELECTION dependency) from pinned archives, so any miss here is
+        # a real install failure and must stop the job.
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+
+          root = Path.home() / ".beast" / "2.7"
+          missing = []
+          for package in ("BDSKY", "NS", "MODEL_SELECTION"):
+              jars = sorted((root / package).glob("lib/*.jar"))
+              jars += sorted((root / package).glob("*/lib/*.jar"))
+              print(f"{package}: {[jar.name for jar in jars]}")
+              if not jars:
+                  missing.append(package)
+          if missing:
+              print(f"::error::add-on jars missing: {', '.join(missing)}")
+              raise SystemExit(1)
+          PY
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      - name: Run the two add-on cases without allowing a skip
+        # The full run below would still exit 0 if these two cases skipped, so
+        # rerun exactly them and require two passes. BEAST2_REQUIRE_ADDONS
+        # turns a missing jar into a failure inside the test as well.
+        env:
+          BEAST2_REQUIRE_ADDONS: "1"
+        run: |
+          set -o pipefail
+          pytest tests/test_beast2_validation.py -v -rs \
+            -k "config_bd_skyline or config_nested_sampling" \
+            | tee addon-pytest.log
+          passed="$(grep -oE '[0-9]+ passed' addon-pytest.log | tail -1 | awk '{print $1}')"
+          if [ "${passed:-0}" -ne 2 ]; then
+            echo "::error::the add-on integration cases did not both run and pass"
+            exit 1
+          fi
+
       - name: Run BEAST2 integration tests
+        env:
+          BEAST2_REQUIRE_ADDONS: "1"
         run: |
           pytest tests/test_beast2_validation.py -v -rs
 
@@ -212,6 +263,8 @@ jobs:
         # Deleting the classes forces the JDK single-file source mode, so this
         # step fails whenever the committed bytecode and the .java source have
         # drifted apart.
+        env:
+          BEAST2_REQUIRE_ADDONS: "1"
         run: |
           rm -rf beast2py/tools/classes
           test ! -d beast2py/tools/classes

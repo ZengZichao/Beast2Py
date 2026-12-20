@@ -79,20 +79,6 @@ class TestRendering:
         assert "<li>" in html
         assert "<script" not in html
 
-    def test_the_old_function_names_still_work_but_warn(self):
-        """The pre-rename spellings stay importable aliases (deprecated)."""
-        with pytest.warns(
-            DeprecationWarning, match=r"gate2_scope_lines\(\) is deprecated"
-        ) as lines:
-            old_lines = diagnostics.gate2_scope_lines()
-        assert old_lines == semantic_check_scope_lines()
-        assert "semantic_check_scope_lines() instead" in str(lines[0].message)
-
-        with pytest.warns(DeprecationWarning, match=r"gate2_scope_html\(\) is deprecated") as html:
-            old_html = diagnostics.gate2_scope_html()
-        assert old_html == semantic_check_scope_html()
-        assert "semantic_check_scope_html() instead" in str(html[0].message)
-
 
 class TestOutputsCarryTheBoundary:
     @pytest.fixture

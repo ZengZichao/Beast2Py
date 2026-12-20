@@ -20,9 +20,6 @@ Both modes provide identical functionality. The API is recommended for
 programmatic use, pipeline integration, and Jupyter notebook workflows.
 """
 
-import warnings
-from typing import Any
-
 __version__ = "0.2.2"
 __author__ = "曾子超 (Zichao Zeng)"
 __email__ = "zengzichao@sjtu.edu.cn"
@@ -76,7 +73,6 @@ __all__ = [
     # API class
     "Beast2Py",
     # API exceptions
-    "Beast2GateError",
     "Beast2UnavailableError",
     "Beast2ValidationError",
     # Module-level API functions
@@ -114,34 +110,3 @@ __all__ = [
     "TipDatesConfig",
     "TreePriorType",
 ]
-
-_DEPRECATED_NAMES = {"Beast2GateError": "Beast2ValidationError"}
-"""Old public spellings kept importable, mapped to their replacement.
-
-``from beast2py import Beast2GateError`` still works and returns the very same
-class, but emits a ``DeprecationWarning`` so callers migrate to the name that
-matches what the tool actually does.
-"""
-
-
-def __getattr__(name: str) -> Any:
-    """Resolve a deprecated public spelling (PEP 562).
-
-    Args:
-        name: Attribute looked up on this module.
-
-    Returns:
-        The object the deprecated name refers to.
-
-    Raises:
-        AttributeError: For any other missing attribute.
-    """
-    target = _DEPRECATED_NAMES.get(name)
-    if target is None:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    warnings.warn(
-        f"{__name__}.{name} is deprecated; use {target} instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return globals()[target]

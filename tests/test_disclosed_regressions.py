@@ -329,27 +329,42 @@ DISCLOSED_DEFECTS = [
 _COLLECTED_IDS: dict = {}
 
 
-def _is_shallow_clone() -> bool:
-    """Return True when this checkout has no history behind the fetched tag.
+def _is_shallow_clone(repo: pathlib.Path = REPO) -> bool:
+    """Return True when *repo* is a shallow checkout.
+
+    ``git rev-parse --is-shallow-repository`` is the authoritative answer; the
+    mere absence of tags is not, because a full clone without tags is a
+    different (and fixable) state. If git cannot be asked at all, the release
+    check cannot run either, so the caller skips with a reason that says so.
 
     Args:
-        None.
+        repo: Repository to inspect.
 
     Returns:
-        True for a shallow repository (or when git cannot be asked at all).
+        True for a shallow repository, False for a full one.
     """
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--is-shallow-repository"],
-            cwd=str(REPO),
+            cwd=str(repo),
             capture_output=True,
             text=True,
         )
-    except OSError:  # pragma: no cover - git missing entirely
-        return True
+    except OSError as exc:  # pragma: no cover - git missing entirely
+        pytest.skip(f"shallow clone check unavailable: git cannot be executed ({exc})")
     if result.returncode != 0:
-        return True
+        pytest.skip(
+            "shallow clone check unavailable: git rev-parse failed in "
+            f"{repo}: {result.stderr.strip()}"
+        )
     return result.stdout.strip() == "true"
+
+
+def _git_tags(repo: pathlib.Path = REPO) -> set:
+    """Return the tag names available in *repo*, without a leading ``v``."""
+    result = subprocess.run(["git", "tag", "-l"], cwd=str(repo), capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    return {line.strip().removeprefix("v") for line in result.stdout.splitlines() if line.strip()}
 
 
 def _collected_node_ids() -> tuple:
@@ -403,23 +418,21 @@ class TestDisclosedDefectRegistry:
     def test_registry_ids_are_unique_and_versions_are_released(self):
         ids = [entry["id"] for entry in DISCLOSED_DEFECTS]
         assert len(ids) == len(set(ids))
-        tags = {
-            line.strip().removeprefix("v")
-            for line in subprocess.run(
-                ["git", "tag", "-l"], cwd=str(REPO), capture_output=True, text=True
-            ).stdout.splitlines()
-        }
         # A shallow clone (`git clone --depth 1`, which is what most local
         # checkouts and several CI actions produce) carries only the tag that
         # happened to be fetched, so "no tags" was the wrong question and the
         # test hard-failed instead of skipping. Ask whether the history needed
-        # to answer the question is present at all.
-        if _is_shallow_clone() or not tags:
+        # to answer the question is present at all. A *full* clone is expected
+        # to have the tags: if it does not, that is a missing-history failure,
+        # not something to skip over.
+        if _is_shallow_clone():
             pytest.skip(
                 "shallow clone: release tags were not fetched, so 'fixed_in' "
                 "cannot be checked here; CI fetches the full history "
                 "(fetch-depth: 0) and enforces it"
             )
+        tags = _git_tags()
+        assert tags, "no git tags in a full clone; the release history is missing"
         for entry in DISCLOSED_DEFECTS:
             assert entry["fixed_in"] in tags, (entry["id"], entry["fixed_in"], sorted(tags))
 
@@ -439,6 +452,54 @@ class TestDisclosedDefectRegistry:
             entry = registered.get(required)
             assert entry, f"{required} is a disclosed version difference with no registry entry"
             assert entry["cases"], f"{required} is registered without a regression case"
+
+
+class TestShallowCloneDetection:
+    """The tag check skips only for a shallow clone, never unconditionally."""
+
+    @staticmethod
+    def _git(cwd: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", *args], cwd=str(cwd), capture_output=True, text=True, check=True
+        )
+
+    def _full_repo(self, tmp_path: pathlib.Path) -> pathlib.Path:
+        repo = tmp_path / "source"
+        repo.mkdir()
+        self._git(repo, "init", "-q")
+        self._git(
+            repo,
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "one",
+        )
+        self._git(repo, "tag", "v0.2.0")
+        return repo
+
+    def test_a_full_clone_is_not_shallow_and_its_tags_are_read(self, tmp_path):
+        import shutil
+
+        if shutil.which("git") is None:
+            pytest.skip("git is not installed in this environment")
+        repo = self._full_repo(tmp_path)
+        assert _is_shallow_clone(repo) is False
+        assert _git_tags(repo) == {"0.2.0"}
+
+    def test_a_shallow_clone_is_detected(self, tmp_path):
+        import shutil
+
+        if shutil.which("git") is None:
+            pytest.skip("git is not installed in this environment")
+        source = self._full_repo(tmp_path)
+        clone = tmp_path / "shallow"
+        self._git(tmp_path, "clone", "-q", "--depth", "1", f"file://{source}", str(clone))
+        assert _is_shallow_clone(clone) is True
 
 
 class TestLintStaysClean:

@@ -1962,15 +1962,18 @@ class ModelBuilder:
         # tree.getTaxaNames(), which requires the tree's taxonset input.
         # Without it, any MRCA calibration crashes at startup with
         # "Cannot find taxon X in data" (BEAUti emits the same shape).
-        ET.SubElement(
+        #
+        # The taxa come from the shared set the parser proved every alignment
+        # carries, not from whichever partition happens to be first: a tree
+        # TaxonSet built from one partition would silently drop taxa that a
+        # later partition adds.
+        tree_taxonset = ET.SubElement(
             tree_state,
             "taxonset",
-            {
-                "id": f"{tree_id}.taxonset",
-                "spec": "TaxonSet",
-                "alignment": ref(partition_mgr.get_first_alignment_id()),
-            },
+            {"id": f"{tree_id}.taxonset", "spec": "TaxonSet"},
         )
+        for taxon in partition_mgr.get_shared_taxon_names():
+            ET.SubElement(tree_taxonset, "taxon", {"spec": "Taxon", "id": taxon})
 
         # Tip dates: the TraitSet must be attached to the tree itself (as the
         # tree's "trait" input) for tip ages to take effect.
