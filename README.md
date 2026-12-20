@@ -359,7 +359,7 @@ BEAST2 jars or JDK 17 are missing, those tests simply skip instead of failing. T
 
 Beast2Py generates the following reproducibility artifacts:
 
-- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-683694fabe0b-0.2.1`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does. `beast2py fingerprint -o` writes ten keys; `generate --fingerprint` adds an eleventh, `xml_digest`, because only that path also assembles the XML
+- **Analysis fingerprint** — deterministic identifier `B2P-{sha256(config)[:12]}-{version}` (e.g. `B2P-76f6fe2f6850-0.2.2`). It contains **no date component**, so the same configuration plus the same alignment data yields the same bytes and the same identifier in any time zone and at any rerun time. Renaming the output file does not change the fingerprint; changing the sequence content, the tree setting, a crown/stem flag, a hyperprior, a parameter prior, a tip date or an operator weight does. `beast2py fingerprint -o` writes ten keys; `generate --fingerprint` adds an eleventh, `xml_digest`, because only that path also assembles the XML
 - **Data digest** — besides the identifier, the XML comment carries a separate digest: 16 hex characters over the alignment *content*. The wall-clock generation time appears only in the `.fingerprint.json` sidecar file, never in the XML
 - **Report and diagnostic artifacts** — `generate --diagnose` writes `diagnostics/report.html`, the N+1 sensitivity XMLs, their manifest and the calibration density plots next to the output; `diagnose --report` is the standalone entry point for the same report
 - **LaTeX methods description** — Publication-ready methods paragraph
@@ -409,7 +409,7 @@ The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (
 
 If you use Beast2Py in your research, please cite the software:
 
-> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.1. Zenodo. https://doi.org/10.5281/zenodo.24339566
+> Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.2.2. Zenodo. https://doi.org/10.5281/zenodo.24339566
 
 Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
 
@@ -421,7 +421,9 @@ the latest archived version. Version DOIs are
 [10.5281/zenodo.23452749](https://doi.org/10.5281/zenodo.23452749) for v0.1.2 and
 [10.5281/zenodo.23088757](https://doi.org/10.5281/zenodo.23088757) for v0.1.1. Every
 GitHub release is archived automatically and receives its own version DOI — cite the
-concept DOI by default, or the version DOI when you need to pin a version.
+concept DOI by default, or the version DOI when you need to pin a version. The v0.2.2
+version DOI is minted when Zenodo archives this release, so the citation above still
+carries the v0.2.1 version DOI until that archive exists.
 
 ## Development
 

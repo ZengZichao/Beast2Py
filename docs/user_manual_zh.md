@@ -1,6 +1,6 @@
 # Beast2Py 使用手册
 
-- **版本：** 0.2.1
+- **版本：** 0.2.2
 - **作者：** 曾子超 (Zichao Zeng) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **日期：** 2026 年
 
@@ -130,14 +130,14 @@ pip install -e ".[dev]"
 ```bash
 # 检查版本
 beast2py --version
-# 输出: Beast2Py v0.2.1
+# 输出: Beast2Py v0.2.2
 
 # 列出支持的模型
 beast2py list-models
 
 # 验证 Python API
 python3 -c "import beast2py; print(beast2py.__version__)"
-# 输出: 0.2.1
+# 输出: 0.2.2
 ```
 
 未安装时，在克隆出的仓库根目录下，所有命令都可以改用 `python3 -m beast2py.main <子命令>` 运行。两种形式走的是同一个入口（`[project.scripts] beast2py = "beast2py.main:main"`）。
@@ -648,19 +648,19 @@ beast2py fingerprint \
 | `--output` | `-o` | 否 | 仅打印标识符 | 输出 JSON 文件路径。不给时只在标准错误上打印 `Fingerprint: B2P-…`，标准输出没有 JSON |
 | `--verbose` | `-v` | 否 | False | 显示详细指纹信息 |
 
-**指纹格式：** `B2P-{配置哈希前 12 位}-{工具版本}`，例如 `B2P-683694fabe0b-0.2.1`。该标识符**不含日期与时区**，因此同一配置在同一比对数据上重跑，总能复现相同的标识符。12 个十六进制字符即 48 位摘要：按生日界估算，出现一次碰撞的概率达到 50% 需要 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ 个不同分析——即约 2 × 10⁷，而不是开方捷径给出的 2**24 = 1.7 × 10⁷。它是变更检测令牌，不是全局唯一键。
+**指纹格式：** `B2P-{配置哈希前 12 位}-{工具版本}`，例如 `B2P-76f6fe2f6850-0.2.2`。该标识符**不含日期与时区**，因此同一配置在同一比对数据上重跑，总能复现相同的标识符。12 个十六进制字符即 48 位摘要：按生日界估算，出现一次碰撞的概率达到 50% 需要 sqrt(2 * 2**48 * ln 2) = 1.98 × 10⁷ 个不同分析——即约 2 × 10⁷，而不是开方捷径给出的 2**24 = 1.7 × 10⁷。它是变更检测令牌，不是全局唯一键。
 
 **指纹 JSON 文件内容**（`beast2py fingerprint -o`，对 `examples/config_basic.yaml` 的实测输出）：
 
 ```json
 {
-  "fingerprint": "B2P-683694fabe0b-0.2.1",
-  "config_hash": "683694fabe0ba09de03d1dc3a77a2aa0da388ea7c5819911d9ea4c676c03bb23",
-  "full_hash": "683694fabe0ba09de03d1dc3a77a2aa0da388ea7c5819911d9ea4c676c03bb23",
+  "fingerprint": "B2P-76f6fe2f6850-0.2.2",
+  "config_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
+  "full_hash": "76f6fe2f685090ee99982a0509bc48fd550c8fbebe8a27ffb6f4d3e566dd1a7b",
   "data_hash": "72a8314e0bde0640",
   "hash_bits": 48,
   "collision_note": "The identifier truncates the configuration digest to 48 bits; a 50% chance of one collision needs sqrt(2 * 2**48 * ln 2), about 1.98e+07 distinct analyses, so it is a change-detection token rather than a globally unique key.",
-  "tool_version": "0.2.1",
+  "tool_version": "0.2.2",
   "beast2_version": "2.7.7",
   "generation_time": "2026-12-15T20:10:57.026200",
   "analysis_name": "primates_basic_calibration"
@@ -669,7 +669,7 @@ beast2py fingerprint \
 
 该文件共 **10** 个键。`generate --fingerprint` 会多写第 11 个键 `xml_digest`，其值是实际写出那份 XML 的 SHA-256；只有这条路径有它，因为 `fingerprint` 从不组装 XML（因此它始终是一条快速、只读的命令）。
 
-上述 `generation_time` 是采集该样本的时刻；标识符本身不含时间成分，同一配置在同一比对数据上重跑总得到 `B2P-683694fabe0b-0.2.1`。
+上述 `generation_time` 是采集该样本的时刻；标识符本身不含时间成分，同一配置在同一比对数据上重跑总得到 `B2P-76f6fe2f6850-0.2.2`。
 
 `data_hash` 由每条比对内容的摘要再汇总而成，取前 16 位，会作为 `| Data: {hash16}` 附在 XML 的指纹注释里。`generation_time` **只**出现在这个侧车文件中；XML 本体带的是无时间戳的注释（见[第 15.1 节](#151-分析指纹)）。
 
@@ -972,7 +972,7 @@ metadata:
   author: "你的名字"                     # 作者（可选）
   date: "2026-08-01"                    # 自由文本日期（可选）
   beast2_version: "2.7.8"              # 写入方法学描述的 BEAST2 版本（默认 2.7.8）
-  tool_version: "0.2.1"                # Beast2Py 版本（默认取运行中的包版本，0.2.1）
+  tool_version: "0.2.2"                # Beast2Py 版本（默认取运行中的包版本，0.2.2）
   embed_fingerprint: true              # 此处与 `output` 中均可写；`output` 中的同名键优先
 
 # === 序列数据 ===
@@ -1832,7 +1832,7 @@ diagnostics:
 
 ### 15.1 分析指纹
 
-分析指纹是基于*科学性*配置 SHA-256 哈希生成的确定性标识符，采用不含日期的格式 `B2P-{hash12}-{version}`，例如 `B2P-683694fabe0b-0.2.1`。它**不含日期与时区**，因此同一配置在同一比对数据上每次重跑都逐字节复现。
+分析指纹是基于*科学性*配置 SHA-256 哈希生成的确定性标识符，采用不含日期的格式 `B2P-{hash12}-{version}`，例如 `B2P-76f6fe2f6850-0.2.2`。它**不含日期与时区**，因此同一配置在同一比对数据上每次重跑都逐字节复现。
 
 以下变化会改变指纹（`models.py::to_dict` 把这些都纳入哈希）：序列内容、树设置（`Partition.tree`）、冠群/茎群（`use_originate`）或 `tipsonly` 标志、超先验、`parameter_priors` 条目、末端日期、算子权重。只改输出文件名**不会**改变指纹。
 

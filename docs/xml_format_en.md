@@ -207,7 +207,7 @@ adds two state nodes of its own, `rates` and `indicators`.
 The tool embeds an analysis fingerprint as an XML comment:
 
 ```xml
-<!-- Analysis Fingerprint: B2P-683694fabe0b-0.2.1 | Data: 72a8314e0bde0640 -->
+<!-- Analysis Fingerprint: B2P-76f6fe2f6850-0.2.2 | Data: 72a8314e0bde0640 -->
 ```
 
 Format: `B2P-{config_hash_12chars}-{tool_version} | Data: {data_hash_16chars}`

@@ -17,6 +17,8 @@ change to observed behaviour even if no API changes.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-19
+
 ### Added
 
 - `beast2py prior-summary`, and `beast2py/trace.py` behind it: a tested reader for
