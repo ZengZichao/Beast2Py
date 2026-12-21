@@ -4,7 +4,7 @@
 - **Authors:** Zichao Zeng (曾子超) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **Date:** 2026
 
-English | [中文](user_manual_zh.md)
+[Documentation index](README.md) | English | [中文](user_manual_zh.md)
 
 ---
 
@@ -1918,7 +1918,7 @@ partition's relaxed clock indexes that same tree. Because that one tree owns a s
 configuration that disagrees is rejected with the missing and unexpected taxa listed
 ([Section 12.1](#121-multiple-sequence-files)), and alignments with different taxon sets
 belong in separate analyses. Unlinked gene trees (the `*BEAST` and StarDivergence use case)
-are on the roadmap, not in this release.
+are not supported in this release.
 
 ---
 
@@ -2332,7 +2332,7 @@ project-local BEAST home under `tools/beast_home/.beast/2.7/`, namely **BDSKY 1.
 dependency, and it was present; that live validation would still have passed without it follows from the
 parser behaviour described in 16.2, not from this environment.
 
-The test suite comprises **740** collected tests: **718** unit, semantic and release-integrity
+The test suite comprises **741** collected tests: **719** unit, semantic and release-integrity
 tests and **22** BEAST2 integration tests. The integration tests generate XML from all 19 example
 configurations plus the `quick` path and the committed `output_basic.xml`, and check each with the
 real BEAST 2.7.7 parser and model initialisation. When BEAST2 or JDK 17 is absent, those tests

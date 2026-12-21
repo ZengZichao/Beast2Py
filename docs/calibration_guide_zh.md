@@ -1,6 +1,6 @@
 # 校准先验最佳实践指南
 
-[English](calibration_guide_en.md) | 中文
+[文档索引](README.md) | [English](calibration_guide_en.md) | 中文
 
 ## 引言
 

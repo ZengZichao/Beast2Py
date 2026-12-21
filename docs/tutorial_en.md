@@ -1,6 +1,6 @@
 # Tutorial
 
-English | [中文](tutorial_zh.md)
+[Documentation index](README.md) | English | [中文](tutorial_zh.md)
 
 ## 1. Installation
 

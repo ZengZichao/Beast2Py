@@ -2,12 +2,12 @@
 
 **A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics.**
 
-English | [中文文档](https://github.com/ZengZichao/Beast2Py/blob/main/README_zh.md)
+English | [中文文档](README_zh.md) | [Documentation index](docs/README.md)
 
 [![CI](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZengZichao/Beast2Py/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/beast2py)](https://pypi.org/project/beast2py/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23088756.svg)](https://doi.org/10.5281/zenodo.23088756)
-[![License: MIT AND LGPL-2.1-only](https://img.shields.io/badge/License-MIT%20AND%20LGPL--2.1--only-yellow.svg)](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE)
+[![License: MIT AND LGPL-2.1-only](https://img.shields.io/badge/License-MIT%20AND%20LGPL--2.1--only-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--6553--970X-a6ce39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-6553-970X)
 [![BEAST2 2.7.x](https://img.shields.io/badge/BEAST2-2.7.x-orange.svg)](https://www.beast2.org/)
@@ -191,16 +191,16 @@ is a subclass of `Beast2ValidationError`, which derives from `RuntimeError`, so
 
 ## Documentation
 
-Comprehensive documentation is available in the `docs/` directory:
+The [documentation index](docs/README.md) lists every guide and suggests reading paths. Highlights:
 
-- **[User Manual](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_en.md)** — Complete handbook covering installation, the CLI/API, the configuration reference, diagnostics, and troubleshooting
-- **[Architecture Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/architecture_en.md)** — Detailed description of the layered architecture and module design
-- **[Tutorial](https://github.com/ZengZichao/Beast2Py/blob/main/docs/tutorial_en.md)** — Step-by-step tutorial with example configurations
-- **[Calibration Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/calibration_guide_en.md)** — Guide to specifying calibration priors with provenance metadata
-- **[XML Format Guide](https://github.com/ZengZichao/Beast2Py/blob/main/docs/xml_format_en.md)** — Description of the generated BEAST2 XML format
-- **[Capability Coverage Matrix](https://github.com/ZengZichao/Beast2Py/blob/main/docs/capability_coverage.md)** — Row-by-row BEAST2 live-validation evidence for the 36 declared model capabilities (English only)
+- **[User manual](docs/user_manual_en.md)** — Complete handbook covering installation, the CLI/API, the configuration reference, diagnostics, and troubleshooting
+- **[Architecture guide](docs/architecture_en.md)** — Detailed description of the layered architecture and module design
+- **[Tutorial](docs/tutorial_en.md)** — Step-by-step tutorial with example configurations
+- **[Calibration guide](docs/calibration_guide_en.md)** — Guide to specifying calibration priors with provenance metadata
+- **[XML format guide](docs/xml_format_en.md)** — Description of the generated BEAST2 XML format
+- **[Capability coverage matrix](docs/capability_coverage.md)** — Row-by-row BEAST2 live-validation evidence for the 36 declared model capabilities (English only)
 
-Each manual also carries a **strict validation** section listing every input the parser now rejects and the error message it produces.
+Each manual also carries a **strict validation** section listing every input the parser rejects and the error message it produces.
 
 ## Example Configurations
 
@@ -243,9 +243,9 @@ In addition, `calibrations.yaml` provides a calibration-only YAML for the `quick
 
 - `beast2py/` — Source code of the Beast2Py Python package (CLI, API, configuration parsing, XML generation, diagnostics, reproducibility, and validation modules)
 - `examples/` — 19 example configurations, example alignments (FASTA), and example output artifacts
-- `tests/` — Test suite (740 collected tests: 718 unit, semantic and release-integrity tests + 22 BEAST2 integration tests)
+- `tests/` — Test suite (741 collected tests: 719 unit, semantic and release-integrity tests + 22 BEAST2 integration tests)
 - `beast2py/tools/` — Headless BEAST2 validation helper bundled *inside* the package (`Beast2Validator.java` source plus the precompiled `classes/` and `launcher.jar`), shipped as `package-data` by `pyproject.toml`; the repository root keeps only a thin `beast2_validate.sh` wrapper
-- `docs/` — User manual, architecture guide, tutorial, calibration guide, and XML format guide (Chinese and English), plus the capability coverage matrix (English only)
+- `docs/` — Documentation index (`docs/README.md`), user manual, architecture guide, tutorial, calibration guide, and XML format guide (Chinese and English), plus the capability coverage matrix (English only)
 - `beast2_validate.sh` — Launcher script for headless BEAST2 validation (needs `BEAST.base.jar` and JDK 17 or newer; it auto-detects `~/.beast/2.7/BEAST.base/*/lib/BEAST.base.jar`, or set `BEAST2_JAR`)
 - `pyproject.toml` — Package build and dependency configuration
 - `.flake8` — Lint settings shared by local runs and CI, so `flake8 beast2py tests` behaves identically in both
@@ -287,7 +287,7 @@ check`, `BEAST2 live validation`) instead of a number, so a green line cannot be
 a different check. `diagnose` reports the same conflict detector and exits 0 even when the
 report contains an error; pass `--fail-on-conflict` to make an error-severity conflict exit 1.
 The full command-by-command exit-code table is in the
-[manual](https://github.com/ZengZichao/Beast2Py/blob/main/docs/user_manual_en.md#appendix-a-exit-codes-and-verdicts).
+[manual](docs/user_manual_en.md#appendix-a-exit-codes-and-verdicts).
 
 **What validation does not prove:** none of the four checks can tell you whether
 the model answers your biological question. A model that BEAST2 happily
@@ -348,7 +348,7 @@ continues on 2.7.7, so a green run does not prove which version ran. What has ac
 2.7.8 band; other 2.7.x releases are untested. The `integration` job prints the version it
 resolved, so the exact combination is visible in the run log rather than assumed.
 
-The test suite comprises 740 collected tests (718 unit/semantic/release-integrity + 22 BEAST2
+The test suite comprises 741 collected tests (719 unit/semantic/release-integrity + 22 BEAST2
 integration). The integration tests generate XML from all 19 example
 configurations plus the `quick` path and the committed `output_basic.xml`, and
 check each with the real BEAST2 parser and model initialisation. When the
@@ -364,16 +364,6 @@ Beast2Py generates the following reproducibility artifacts:
 - **LaTeX methods description** — Publication-ready methods paragraph
 - **Snakemake/Nextflow workflow templates** — Reproducible workflow files (templates: review before running on a cluster)
 - **Calibration provenance** — Fossil source, reference DOI, and calibration type for each calibration point
-
-## Roadmap
-
-- Support CladeAge-style calibrations (birth-death simulation-based calibration densities mapped to `cladeage.math.distributions.FossilPrior` XML)
-- Automatic ESS/HPD parsing of prior-only logs with threshold alerts (Tracer-style ACT/ESS algorithms)
-- BEAST2 run orchestration (pybeast-style isolated run directories, seed management, resume snapshots)
-- Add automatic BEAST2 version checking
-- BEAST2 v2.6.x namespace compatibility
-- pirouette-style end-to-end validation (known tree → simulated alignments → injected conflicting calibrations → detector sensitivity check)
-- Track the BEAST 3 / LPhy ecosystem transition and adapt accordingly
 
 ## Related Tools
 
@@ -402,7 +392,7 @@ requires for that compilation unit.
 
 ## License
 
-The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (see `beast2py/tools/NOTICE`). The SPDX identifier is `MIT AND LGPL-2.1-only`. See [LICENSE](https://github.com/ZengZichao/Beast2Py/blob/main/LICENSE) for details.
+The package is MIT; the bundled BEAST2 package-management classes are LGPL-2.1 (see `beast2py/tools/NOTICE`). The SPDX identifier is `MIT AND LGPL-2.1-only`. See [LICENSE](LICENSE) for details.
 
 ## Citation
 
@@ -410,7 +400,7 @@ If you use Beast2Py in your research, please cite the software:
 
 > Zeng, Z. (2026). *Beast2Py: A Python framework for reproducible divergence time estimation with automated calibration prior specification, validation, and diagnostics*. Version 0.3.0. Zenodo. https://doi.org/10.5281/zenodo.25448533
 
-Machine-readable citation metadata is available in [CITATION.cff](https://github.com/ZengZichao/Beast2Py/blob/main/CITATION.cff).
+Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
 
 The repository is archived on Zenodo. The concept DOI
 [10.5281/zenodo.23088756](https://doi.org/10.5281/zenodo.23088756) always resolves to
@@ -439,9 +429,9 @@ pytest tests -v -rs
 
 `main` is protected: the `ci-gate` check has to pass before anything can be merged, so a
 pull request with a failing test, lint or packaging step cannot land. See
-[CONTRIBUTING.md](https://github.com/ZengZichao/Beast2Py/blob/main/CONTRIBUTING.md) for the full checklist, including how to run the BEAST2
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full checklist, including how to run the BEAST2
 live validation locally and what to do if you change `beast2py/tools/Beast2Validator.java`.
-To report a security problem, do not open an issue — see [SECURITY.md](https://github.com/ZengZichao/Beast2Py/blob/main/SECURITY.md).
+To report a security problem, do not open an issue — see [SECURITY.md](SECURITY.md).
 
 ## Author
 

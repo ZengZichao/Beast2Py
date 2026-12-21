@@ -1,5 +1,7 @@
 # Declared-capability coverage matrix
 
+[Documentation index](README.md) | English (single-language evidence matrix)
+
 This matrix covers the **36 declared model capabilities** that Beast2Py
 advertises: 4 clock models, 8 tree priors, 13 substitution models and 11
 calibration distributions. Every row has

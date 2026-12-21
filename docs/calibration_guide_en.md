@@ -1,6 +1,6 @@
 # Calibration Prior Best Practices Guide
 
-English | [中文](calibration_guide_zh.md)
+[Documentation index](README.md) | English | [中文](calibration_guide_zh.md)
 
 ## Introduction
 

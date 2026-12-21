@@ -17,6 +17,14 @@ change to observed behaviour even if no API changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation system standardized.** Added a bilingual documentation index
+  at `docs/README.md`, standardized navigation and repository-relative links
+  across the READMEs and `docs/`, updated the supported-version policy in
+  `SECURITY.md` to 0.3.x, and recorded documentation and repository-content
+  guidelines in `CONTRIBUTING.md`.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

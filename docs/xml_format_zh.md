@@ -1,6 +1,6 @@
 # BEAST2 XML 格式指南
 
-[English](xml_format_en.md) | 中文
+[文档索引](README.md) | [English](xml_format_en.md) | 中文
 
 ## 概述
 

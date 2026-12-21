@@ -4,7 +4,7 @@
 - **作者：** 曾子超 (Zichao Zeng) · [ORCID: 0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 - **日期：** 2026 年
 
-[English](user_manual_en.md) | 中文
+[文档索引](README.md) | [English](user_manual_en.md) | 中文
 
 ---
 
@@ -1666,7 +1666,7 @@ is an error. Remove the 'tree' key to analyse the shared topology, or run one
 analysis per independent partition.
 ```
 
-`tree: <某个 partition id>` 同样会遭到拒绝，错误信息一致。需要注意的后果是：本版本的多基因座分析假定单棵共享的物种树/基因树，每个分区的松弛时钟也索引同一棵树。由于这棵树只有一套 `TaxonSet`，每条比对、每个分区还必须命名**完全相同的 taxa**；不一致的配置会被拒绝，并列出缺失与多余的 taxa（见[第 12.1 节](#121-多个序列文件)），taxa 集合不同的数据请拆成独立分析。独立基因树（`*BEAST`、StarDivergence 用例）在路线图上，本版本尚未实现。
+`tree: <某个 partition id>` 同样会遭到拒绝，错误信息一致。需要注意的后果是：本版本的多基因座分析假定单棵共享的物种树/基因树，每个分区的松弛时钟也索引同一棵树。由于这棵树只有一套 `TaxonSet`，每条比对、每个分区还必须命名**完全相同的 taxa**；不一致的配置会被拒绝，并列出缺失与多余的 taxa（见[第 12.1 节](#121-多个序列文件)），taxa 集合不同的数据请拆成独立分析。独立基因树（`*BEAST`、StarDivergence 用例）在本版本中尚未支持。
 
 ---
 
@@ -1970,7 +1970,7 @@ result = b2p.validate_xml("output.xml", beast2_validate=True, beast2_path="/path
 
 全部 **19** 个示例配置文件都通过了对其运行过的每一项检查：配置检查（解析期的溯源与字符校验）、结构检查、语义检查（校准冲突检测）与 BEAST2 实机验证（BEAST2 `parseFile` 与 `initAndValidate` 检查）。BEAST2 实机验证使用无头模式下的原生 BEAST2 **v2.7.7** 解析器，无需 JavaFX。其中两份依赖附加包的文件——`config_bd_skyline.yaml` 与 `config_nested_sampling.yaml`——已对照项目本地 BEAST home（`tools/beast_home/.beast/2.7/`）下安装的附加包核实，即 **BDSKY 1.5.1**、**NS 1.2.2** 与 **MODEL_SELECTION 1.6.2**。NS 自己的 `version.xml` 把 MODEL_SELECTION 声明为依赖，而它当时确实装着；至于它缺失时实机验证依然会过，那是 16.2 所述解析器行为的推论，而不是这个环境给出的证据。
 
-测试套件共收集 **740** 个测试：**718** 个单元/语义/发布完整性测试与 **22** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包；CI 会从固定版本归档安装 BDSKY 1.5.1、NS 1.2.2 及其 MODEL_SELECTION 1.6.2 依赖，缺少任何一个都会让作业失败，因此这两个用例在 CI 上会真正执行而不是跳过。本地缺少附加包 jar 时仍会跳过，所以请用 `pytest tests -rs` 查看究竟是哪些集成测试真正执行。全部通过。
+测试套件共收集 **741** 个测试：**719** 个单元/语义/发布完整性测试与 **22** 个 BEAST2 集成测试。集成测试对全部 19 个示例配置、`quick` 路径以及仓库内已提交的 `output_basic.xml` 生成 XML，并用真实的 BEAST 2.7.7 解析器与模型初始化逐一检查。当环境缺少 BEAST2 或 JDK 17 时，这些测试直接跳过，不算失败。其中两个用例还依赖 BDSKY 与 nested-sampling 两个 BEAST2 附加包；CI 会从固定版本归档安装 BDSKY 1.5.1、NS 1.2.2 及其 MODEL_SELECTION 1.6.2 依赖，缺少任何一个都会让作业失败，因此这两个用例在 CI 上会真正执行而不是跳过。本地缺少附加包 jar 时仍会跳过，所以请用 `pytest tests -rs` 查看究竟是哪些集成测试真正执行。全部通过。
 
 ---
 
