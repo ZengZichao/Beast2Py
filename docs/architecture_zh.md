@@ -1,6 +1,6 @@
 # 架构设计
 
-[English](architecture_en.md) | 中文
+[文档索引](README.md) | [English](architecture_en.md) | 中文
 
 ## 概述
 
@@ -10,7 +10,7 @@ Beast2Py 采用分层架构设计，注重可扩展性和可维护性。系统�
 
 | 模块 | 文件 | 职责 |
 |------|------|------|
-| CLI 入口 | `main.py` | 命令行参数解析、四道编号检查（闸门 0 加三道生成闸门）、流程调度 |
+| CLI 入口 | `main.py` | 命令行参数解析、四道检查（配置检查加三道 XML 检查）、流程调度 |
 | Python API | `api.py` | `Beast2Py` 门面类——与 CLI 走同一条流水线，可从 Python 调用（`prior-summary` 仅命令行提供，没有对应的 API 方法） |
 | 配置管理 | `config.py` | YAML 配置解析、严格的键/布尔/值域校验、默认值填充 |
 | 数据模型 | `models.py` | 配置与分析模型的数据类定义（诊断与轨迹的结果类型各在自身模块中定义） |
@@ -22,11 +22,11 @@ Beast2Py 采用分层架构设计，注重可扩展性和可维护性。系统�
 | 校准诊断 | `diagnostics.py` | 冲突检测、敏感性分析、可视化（核心创新） |
 | 轨迹汇总 | `trace.py` | 按列名读取 BEAST2 `.log`、施加 burn-in，报告每个有效边缘先验的中位数、95% 区间与 ESS 及其留一法位移（`prior-summary` 的实现） |
 | 可重复性 | `reproducibility.py` | 分析指纹、方法学描述、管道生成（核心创新） |
-| 验证器 | `validator.py` | XML 结构与语义校验、id/idref 一致性、BEAST2 闸门 |
+| 验证器 | `validator.py` | XML 结构与语义校验、id/idref 一致性、BEAST2 实机验证 |
 | 工具函数 | `utils.py` | ID 生成、XML 序列化、分布计算 |
 | 模型注册表 | `registry.py` | 模型名称到 XML spec 的映射、可扩展注册 |
-| BEAST2 校验启动脚本 | `beast2_validate.sh` | 无头 BEAST2 校验入口，发布在*包内*（仓库根只保留同名的薄包装） |
-| Java 校验助手 | `tools/` | `Beast2Validator.java` 源文件、预编译的 `classes/` 与 `launcher.jar`，作为 `package-data` 发布；`NOTICE` 与 `LICENSE.BEAST2-LGPL-2.1.txt` 记录这些捆绑类的溯源与所承载的 LGPL-2.1 条款 |
+| BEAST2 验证启动脚本 | `beast2_validate.sh` | 无头 BEAST2 验证入口，发布在*包内*（仓库根只保留同名的薄包装） |
+| Java 验证助手 | `tools/` | `Beast2Validator.java` 源文件、预编译的 `classes/` 与 `launcher.jar`，作为 `package-data` 发布；`NOTICE` 与 `LICENSE.BEAST2-LGPL-2.1.txt` 记录这些捆绑类的溯源与所承载的 LGPL-2.1 条款 |
 
 ## 数据流
 
@@ -58,18 +58,18 @@ Beast2Py 采用分层架构设计，注重可扩展性和可维护性。系统�
      都有算子、且没有算子挂在被固定的参数上
         │
         ▼
-6. 验证闸门 (main.py) —— 所有运行过的闸门都通过之前不写任何文件；
-   任一失败都以非零码退出。闸门 0 在第 2 步就已运行，那时 XML 字符串还不存在，
-   这正是三道生成闸门打印的分母是 "/3" 的原因
-   ├── 闸门 0 解析期的溯源与字符校验 (config.py) —— 即上文第 2 步的检查
-   ├── 闸门 1 结构与语义校验 (validator.py)
-   ├── 闸门 2 校准冲突检测 (diagnostics.py) ← 核心创新
+6. 验证检查 (main.py) —— 任何文件写出之前，所有运行过的检查都必须通过；
+   任一失败都以非零码退出。以下列出完整检查序列：配置检查已在第 2 步运行，
+   那时 XML 字符串还不存在，本步报告的是三道 XML 检查：
+   ├── 配置检查：解析期的溯源与字符校验 (config.py) —— 即上文第 2 步的检查
+   ├── 结构检查 (validator.py)
+   ├── 语义检查：校准冲突检测 (diagnostics.py) ← 核心创新
    │     同一节点、嵌套时间顺序、相交非嵌套单系；unchecked 单独计数；
    │     先验相似度为默认关闭的描述性报告
-   └── 闸门 3 可选的 BEAST2 解析 + initAndValidate (beast2_validate.sh + tools/)
+   └── 可选的 BEAST2 实机验证：解析 + initAndValidate (beast2_validate.sh + tools/)
         │
         ▼
-7. 输出（仅在闸门通过后）
+7. 输出（仅在检查通过后）
    ├── BEAST2 XML 文件
    └── 可重复性打包 (reproducibility.py) ← 核心创新
        ├── 分析指纹（配置哈希 + 数据哈希 + 工具版本，不含日期）

@@ -1,6 +1,6 @@
 # Architecture
 
-English | [中文](architecture_zh.md)
+[Documentation index](README.md) | English | [中文](architecture_zh.md)
 
 ## Overview
 
@@ -61,8 +61,10 @@ Beast2Py follows a layered architecture designed for extensibility and maintaina
         │
         ▼
 6. Validation Checks (main.py)
-   check that ran passes; any failure exits non-zero. The config check already ran at step 2, before an
-   XML string existed, so the three XML checks are the ones reported at this step
+   The generator writes no file until every check that ran passes; any failure
+   exits non-zero. The checks below are the complete sequence; the config check
+   already ran at step 2, before an XML string existed, while the three XML
+   checks are reported at this step:
 ├── Config check: provenance + character validation (config.py) — the step 2 checks
 ├── Structural check (validator.py)
 ├── Semantic check: calibration conflict detection (diagnostics.py) ← Core Innovation
@@ -98,7 +100,7 @@ The `ModelRegistry` class in `registry.py` implements the Registry Pattern, mapp
 
 2. **YAML Configuration**: Declarative YAML configuration files for reproducibility and version control
 
-Those parse-time checks are the config check; the three checks that judge the assembled XML run *after* it
+3. **Fail-Closed Validation**: The parser validates every configuration section against a key whitelist and rejects ambiguous booleans, out-of-domain priors and inputs the generator cannot honour instead of silently filling in defaults. Those parse-time checks are the config check; the three checks that judge the assembled XML run *after* it and *before any file is written*, and any failure exits non-zero. `--force` relaxes only the one safe thing: replacing an existing output file
 
 4. **Estimated vs. Fixed Parameters**: The generator emits a parameter marked `estimate: false` as an inline `<parameter estimate="false">` child of the element that uses it, so that parameter never enters `<state>`, never receives an operator, and produces no trace column (`model.py::_state_node`). The writer then enforces both directions of that invariant: an estimated state node without an operator, or an operator attached to a fixed parameter, is an error
 

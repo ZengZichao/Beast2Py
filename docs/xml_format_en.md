@@ -1,6 +1,6 @@
 # BEAST2 XML Format Guide
 
-English | [中文](xml_format_zh.md)
+[Documentation index](README.md) | English | [中文](xml_format_zh.md)
 
 ## Overview
 

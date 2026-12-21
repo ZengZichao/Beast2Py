@@ -36,5 +36,18 @@ Thumbs.db
 diagnostics/
 state.backup.xml
 
+# Internal working documents (must never be published)
+docs/development_plan*.md
+docs/*_review.md
+docs/*review_report*.md
+docs/*fix_report*.md
+docs/*audit_report*.md
+docs/manuscript*
+*开发方案*
+*审阅*
+*修复报告*
+*手稿*
+*投稿文件*
+
 # Example output artifacts are tracked
 !examples/output_basic.*

@@ -1,6 +1,6 @@
 # 教程
 
-[English](tutorial_en.md) | 中文
+[文档索引](README.md) | [English](tutorial_en.md) | 中文
 
 ## 1. 安装
 
@@ -247,7 +247,7 @@ beast2py validate --xml output.xml
 beast2py validate --xml output.xml --beast2
 ```
 
-`--beast2` 运行无头的 BEAST2 解析器。它**既**解析文件，**也**对每个对象调用 `initAndValidate()`，因此检查的是模型能否被初始化，而不只是文件是否**良构（well-formed）**。这与 `generate` 的闸门 3（`--beast2-validate`）走同一条代码路径，需要 BEAST2 以及 **JDK 17 或更新版本**。
+`--beast2` 运行无头的 BEAST2 解析器。它**既**解析文件，**也**对每个对象调用 `initAndValidate()`，因此检查的是模型能否被初始化，而不只是文件是否**良构（well-formed）**。这与 `generate` 的 BEAST2 实机验证（`--beast2-validate`）走同一条代码路径，需要 BEAST2 以及 **JDK 17 或更新版本**。
 
 随包发布的 `beast2_validate.sh`（位于包内，仓库根只有一个薄包装）按以下顺序查找 `BEAST.base.jar`：
 

@@ -4,14 +4,14 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.1.x   | Yes      |
-| < 0.1   | No       |
+| 0.3.x   | Yes      |
+| < 0.3   | No       |
 
-Beast2Py is pre-1.0 and has a single maintained line, 0.1.x. The current release
-is 0.1.2 (tag `v0.1.2`), and the 0.1.x releases are also published on PyPI as
+Beast2Py is pre-1.0 and has a single maintained line, 0.3.x. The current release
+is 0.3.0 (tag `v0.3.0`), published on PyPI as
 [`beast2py`](https://pypi.org/project/beast2py/), so an advisory must name the
 earliest affected version rather than assume everyone is current. Fixes land on
-`main` and in the next 0.1.x tag.
+`main` and in the next 0.3.x patch release.
 
 ## Reporting a vulnerability
 
@@ -52,7 +52,7 @@ report that turns out not to be a vulnerability still gets a reply.
 - A crash, traceback or rejected input on a malformed configuration. Beast2Py
   refuses unknown keys and out-of-domain priors on purpose; an uncaught exception
   is a bug, not a vulnerability. Report it on the issue tracker.
-- The BEAST2 gate reporting `unavailable`, or generation stopping with exit code 2
+- BEAST2 live validation reporting `unavailable`, or generation stopping with exit code 2
   when BEAST2 or JDK 17 is missing. That is the documented behaviour of
   `--beast2-validate`, designed to fail loudly rather than pass.
 - Anything reproducible only after editing a local checkout or patching a vendored
